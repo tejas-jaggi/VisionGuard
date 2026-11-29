@@ -1,0 +1,44 @@
+{
+  "contract": "C2",
+  "title": "reliability to evaluation: reliability_scores.csv",
+  "version": "v0",
+  "producer": "reliability run (stage reliability, run-ID code rel)",
+  "consumers": ["evaluation"],
+  "location": "VG_DATA_ROOT/outputs/reliability/<reliability_run_id>/",
+  "files": {
+    "reliability_scores.csv": {
+      "format": "CSV, UTF-8, header row, comma-separated",
+      "grain": "one row per (reliability_run_id, image_id, method, method_config_id)",
+      "key": ["reliability_run_id", "image_id", "method", "method_config_id"],
+      "join_to_c1": ["inference_run_id", "image_id"],
+      "columns": [
+        {"name": "reliability_run_id", "type": "str", "required": "R", "rule": "The rel run that wrote this file."},
+        {"name": "inference_run_id", "type": "str", "required": "R", "rule": "The scored inf run; equals the run manifest's scored_inference_run_id."},
+        {"name": "classifier_run_id", "type": "str", "required": "R", "rule": "Provenance copy; must equal that inf run's classifier_run_id."},
+        {"name": "image_id", "type": "str", "required": "R", "rule": "(inference_run_id, image_id) must exist in contract 1."},
+        {"name": "split", "type": "str", "required": "R", "rule": "Copied from contract 1. team_dev or team_final; GSD splits only when diagnostic=true."},
+        {"name": "method", "type": "str", "required": "R", "allowed": ["baseline", "lr", "mlp"]},
+        {"name": "method_config_id", "type": "str", "required": "R", "rule": "Pattern <method>-<description>-v<N>, e.g. baseline-top1-v1. Which configurations exist is provisional."},
+        {"name": "reliability_train_source", "type": "str", "required": "R", "rule": "From the provisional reliability config's allowed set. none only for the baseline."},
+        {"name": "score", "type": "float", "required": "R", "rule": "0-1. Higher means more likely correct, for every method."},
+        {"name": "diagnostic", "type": "bool", "required": "R", "rule": "false for development and final-evaluation rows."}
+      ]
+    },
+    "run_manifest.json": {
+      "contract": "C4",
+      "rule": "Stage reliability; run_id equals reliability_run_id; scored_inference_run_id names the single scored inf run."
+    }
+  },
+  "checks": [
+    "score is within 0-1 and is never empty.",
+    "The row key is unique.",
+    "Every (inference_run_id, image_id) exists in contract 1, and classifier_run_id agrees with it.",
+    "One inference_run_id per file, equal to the manifest's scored_inference_run_id.",
+    "Every team_dev and team_final image of that inf run has exactly one score per (method, method_config_id).",
+    "For baseline, the score equals top1_prob and reliability_train_source=none. For lr and mlp, reliability_train_source is never none.",
+    "GSD-split rows need diagnostic=true."
+  ],
+  "warnings": [
+    {"when": "reliability_train_source is listed as pending in the reliability config (currently gsd_test)", "text": "[Pending TA]: not for final results until approved"}
+  ]
+}

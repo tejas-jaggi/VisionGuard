@@ -1,0 +1,45 @@
+{
+  "contract": "C4",
+  "title": "configuration and reproducibility: run_manifest.json (one per run)",
+  "version": "v0",
+  "producer": "every script, through the run-manifest helper (src/foundation/run_manifest.py)",
+  "location": "VG_DATA_ROOT/outputs/<stage>/<run_id>/run_manifest.json, next to the run's outputs; run folders are write-once",
+  "rules": [
+    "Every run reads one JSON config file from configs/.",
+    "A rerun gets a new run_id and never overwrites an earlier run folder.",
+    "A run with git_dirty=true cannot be used for final results.",
+    "Paths are relative: config_path and label_kind_approvals[].path to the repository root; inputs[].path and outputs[].path to VG_DATA_ROOT."
+  ],
+  "stages": {"classifier": "clf", "inference": "inf", "reliability": "rel", "evaluation": "eval", "collection_export": "col"},
+  "run_id_format": "<code>-<YYYYMMDD>-<HHMMSS>-<4 lowercase hex>; the code must match stage",
+  "fields": [
+    {"name": "run_id", "type": "run_id", "required": "R"},
+    {"name": "stage", "type": "str", "required": "R"},
+    {"name": "git_commit", "type": "str", "required": "R"},
+    {"name": "git_dirty", "type": "bool", "required": "R"},
+    {"name": "config_path", "type": "relpath", "required": "R", "root": "repository"},
+    {"name": "config_sha256", "type": "sha256", "required": "R"},
+    {"name": "config", "type": "object", "required": "R", "rule": "A full copy of the config used."},
+    {"name": "seeds", "type": "object", "required": "R"},
+    {"name": "category_list_id", "type": "str", "required_for": ["classifier", "inference", "collection_export"], "rule": "For collection_export: the list(s) occurring in the export."},
+    {"name": "training_set", "type": "object", "required_for": ["classifier"], "rule": "Split(s), category_list_id, and the fold file path plus its sha256 if any. Key names are not yet fixed."},
+    {"name": "classifier_run_id", "type": "run_id", "required_for": ["inference"], "rule": "The single checkpoint's clf run."},
+    {"name": "label_kind_approvals", "type": "list of {path, sha256}", "optional_for": ["inference"], "root": "repository", "rule": "Present only when the provenance review gate was passed; one entry per collection-time list involved."},
+    {"name": "training_inference_run_ids", "type": "list of run_id", "required_for": ["reliability"], "rule": "Empty for baseline-only runs."},
+    {"name": "scored_inference_run_id", "type": "run_id", "required_for": ["reliability"]},
+    {"name": "upstream_run_ids", "type": "list of run_id", "required_except": ["classifier", "collection_export"], "rule": "Every run whose outputs were read."},
+    {"name": "versions", "type": "object", "required": "R"},
+    {"name": "device", "type": "str", "required": "R", "allowed": ["cpu", "cuda"]},
+    {"name": "inputs", "type": "list of {path, sha256}", "required": "R", "root": "VG_DATA_ROOT"},
+    {"name": "outputs", "type": "list of {path, sha256}", "required": "R", "root": "VG_DATA_ROOT"},
+    {"name": "started_at", "type": "timestamp", "required": "R"},
+    {"name": "finished_at", "type": "timestamp", "required": "R"},
+    {"name": "status", "type": "str", "required": "R", "allowed": ["ok", "failed"]}
+  ],
+  "checks": [
+    "run_id has the required format and its code matches stage.",
+    "Stage-specific required fields are present.",
+    "All paths are relative (no absolute, drive, UNC, home or traversal paths).",
+    "Every outputs entry exists under VG_DATA_ROOT and its sha256 matches the file."
+  ]
+}

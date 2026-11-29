@@ -1,0 +1,44 @@
+{
+  "contract": "C3",
+  "title": "data collection to classifier: team_images.csv",
+  "version": "v0",
+  "producer": "collection export run (stage collection_export, run-ID code col)",
+  "consumers": ["inference", "evaluation (through contract 1)"],
+  "location": "VG_DATA_ROOT/outputs/collection_export/<col_run_id>/team_images.csv",
+  "files": {
+    "team_images.csv": {
+      "format": "CSV, UTF-8, header row, comma-separated",
+      "grain": "one row per usable item photo; ID-card photos, rejected takes and pilot photos are never included",
+      "key": ["image_id"],
+      "columns": [
+        {"name": "col_run_id", "type": "str", "required": "R", "rule": "The col run that wrote this file."},
+        {"name": "image_id", "type": "str", "required": "R", "rule": "Photo ID, e.g. C-K-BANA-01_PLN_1."},
+        {"name": "physical_item_id", "type": "str", "required": "R", "rule": "e.g. C-K-BANA-01."},
+        {"name": "split", "type": "str", "required": "R", "allowed": ["team_dev", "team_final"], "rule": "Which item goes where is provisional and assigned before any model sees the photos."},
+        {"name": "true_label", "type": "str", "required": "R", "rule": "GSD class name for known items; UNF:<code> for unfamiliar items (code list provisional)."},
+        {"name": "category_list_id_at_collection", "type": "str", "required": "R", "rule": "The list in force when this item was collected; never rewritten; must name an existing category file."},
+        {"name": "label_kind_at_collection", "type": "str", "required": "R", "allowed": ["known", "unfamiliar"], "rule": "label_kind rule for that row's category_list_id_at_collection."},
+        {"name": "condition", "type": "str", "required": "R", "rule": "A condition code from the provisional collection config."},
+        {"name": "relative_path", "type": "relpath", "required": "R", "rule": "Relative to VG_DATA_ROOT, e.g. team_photos/images/C-K-BANA-01_PLN_1.jpg."},
+        {"name": "sha256", "type": "sha256", "required": "R", "rule": "64 lowercase hex characters."},
+        {"name": "label_source", "type": "str", "required": "R", "rule": "e.g. PLU sticker, shelf tag, receipt."},
+        {"name": "collector", "type": "str", "required": "R", "rule": "Initials only."},
+        {"name": "verifier", "type": "str", "required": "R", "rule": "Initials; must differ from the collector (case, spaces and dots ignored)."},
+        {"name": "captured_date", "type": "date", "required": "O", "rule": "YYYY-MM-DD."}
+      ]
+    }
+  },
+  "checks": [
+    "The file is a JPEG that fully decodes, with no GPS coordinates (EXIF or XMP).",
+    "The sha256 matches the file, and no file appears twice.",
+    "The verifier is not the collector.",
+    "No P-... (pilot) items.",
+    "The split is one of the two team splits.",
+    "No physical item appears in both splits.",
+    "label_kind_at_collection follows the label_kind rule for its list.",
+    "Required fields are present, and every category_list_id_at_collection names an existing category file."
+  ],
+  "label_kind_rule": "known if and only if true_label is in the category list in question; otherwise unfamiliar.",
+  "item_naming": "physical_item_id is C-<K|U>-<CODE>-<NN>; image_id is <physical_item_id>_<COND>_<take>. A K item never has a UNF: label; a U item always has one.",
+  "privacy": "Photos and this file live only under VG_DATA_ROOT, never in Git. Initials only."
+}

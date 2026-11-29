@@ -1,0 +1,149 @@
+# VisionGuard .gitignore
+#
+# This repository is PUBLIC. Anything committed is permanent, even if it is deleted later.
+# Data, photos, model files and private planning material live outside the repository
+# (under VG_DATA_ROOT or in private folders). Never use `git add -f` to override these rules.
+#
+# Bracketed patterns such as *.[jJ][pP][gG] match any letter case, because Git matches
+# case-sensitively on Linux and macOS. CSV, JSON and notebook files are NOT ignored
+# wholesale: contract specifications, configs and category lists
+# (e.g. configs/categories/K37-draft.csv) must stay trackable.
+# The only re-include rules are the two exact file names marked "!" below, each
+# immediately followed by a rule that keeps a directory of that name ignored.
+
+## 1. Dataset archives and extracted datasets
+*.[zZ][iI][pP]
+*.7[zZ]
+*.[rR][aA][rR]
+*.[tT][aA][rR]
+*.[tT][aA][rR].[gG][zZ]
+*.[tT][gG][zZ]
+GroceryStoreDataset*/
+data/
+datasets/
+vg_data/
+
+## 2. Images, photographs, photo sidecars and video (any folder, any letter case)
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[hH][eE][iI][cC]
+*.[hH][eE][iI][fF]
+*.[aA][vV][iI][fF]
+*.[wW][eE][bB][pP]
+*.[gG][iI][fF]
+*.[bB][mM][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[dD][nN][gG]
+*.[cC][rR]2
+*.[nN][eE][fF]
+*.[aA][rR][wW]
+*.[aA][aA][eE]
+*.[xX][mM][pP]
+*.[mM][oO][vV]
+*.[mM][pP]4
+
+## 3. Team, pilot and phone-test photo folders
+team_photos/
+photos/
+pilot_photos/
+phone_tests/
+VisionGuard_PILOT_EXCLUDED/
+
+## 4. Run outputs, generated fixtures, arrays and model files
+outputs/
+runs/
+fixtures/generated/
+checkpoints/
+[rR][uU][nN]_[mM][aA][nN][iI][fF][eE][sS][tT].[jJ][sS][oO][nN]
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pkl
+*.pickle
+*.joblib
+*.h5
+
+## 5. Collection manifests, exports and approval records
+##    (they contain collector initials; the commit policy is not decided).
+##    The approvals folder placeholder stays trackable; every record in it is ignored.
+##    File names and extensions match any letter case (e.g. TEAM_IMAGES.CSV). Only these
+##    specific names are ignored, not CSV files in general.
+[mM][aA][nN][iI][fF][eE][sS][tT]*.[cC][sS][vV]
+*_[mM][aA][nN][iI][fF][eE][sS][tT].[cC][sS][vV]
+[tT][eE][aA][mM]_[iI][mM][aA][gG][eE][sS]*.[cC][sS][vV]
+[lL][aA][bB][eE][lL]_[kK][iI][nN][dD]_[cC][hH][aA][nN][gG][eE][sS]*.[cC][sS][vV]
+[pP][iI][lL][oO][tT]_[rR][uU][nN]_[sS][hH][eE][eE][tT]*.[cC][sS][vV]
+[pP][iI][lL][oO][tT]_[pP][hH][oO][nN][eE]_[sS][eE][tT][uU][pP]*.[cC][sS][vV]
+[sS][tT][oO][rR][eE]_[cC][hH][eE][cC][kK]*.[cC][sS][vV]
+configs/approvals/*
+!configs/approvals/.gitkeep
+configs/approvals/.gitkeep/
+
+## 6. Secrets, credentials and environment files
+##    Only a sanitized template file named exactly .env.example, at the repository root,
+##    may be committed. Each "!" exception below is followed by a rule that re-ignores a
+##    DIRECTORY of the same name, so an exception can never re-include a folder's contents.
+.env
+.env.*
+!/.env.example
+/.env.example/
+*.pem
+*.key
+.netrc
+credentials*.json
+client_secret*.json
+
+## 7. Virtual environments and Python cache/build files
+.venv/
+venv/
+env/
+ENV/
+.conda/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+## 8. Local AI-assistant settings and generated plans
+.claude/
+CLAUDE.local.md
+docs/superpowers/
+
+## 9. Private planning documents, course materials, office files (any letter case),
+##    and the local pilot kit
+*.[pP][dD][fF]
+VISIONGUARD_PROJECT_BIBLE*.md
+WORKSTREAMS_AND_HANDOFFS*.md
+*Division*of*Work*
+PILOT_README*.md
+pilot_kit/
+*.[dD][oO][cC]
+*.[dD][oO][cC][xX]
+*.[pP][pP][tT]
+*.[pP][pP][tT][xX]
+*.[xX][lL][sS]
+*.[xX][lL][sS][xX]
+*.[oO][dD][tT]
+*.[oO][dD][sS]
+*.[oO][dD][pP]
+*.[rR][tT][fF]
+
+## 10. Operating-system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.log

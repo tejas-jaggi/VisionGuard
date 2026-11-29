@@ -1,0 +1,1324 @@
+{
+  "schema_version": 2,
+  "spec_version": "0.2.0",
+  "gate": "visionguard-interface-gate",
+  "description": "Formal list of the 50 interface-gate entries that the contract validators and the repository ignore rules must satisfy. Text fields reproduce the formal gate list; fields under 'proposed' and 'proposed_conventions' are not formal requirements.",
+  "rules": {
+    "inputs": "Contract entries run their validator on an F4-generated synthetic fixture directory. R-1 checks the four synthetic sample paths listed in its entry with git check-ignore; the paths need not exist as files. No entry uses real photos, dataset images or private data.",
+    "pass": {
+      "exit_code": 0
+    },
+    "fail": {
+      "exit_code": 1,
+      "message_must_name_fault": true
+    },
+    "pass_with_warning": {
+      "exit_code": 0,
+      "warning_required": true
+    },
+    "ignored": "git check-ignore reports every listed path as ignored.",
+    "gate_passes_when": "Every entry, and every case within an entry, behaves as stated.",
+    "out_of_scope": "Exporter behaviour (the collection exporter's refusals, and the inference exporter's review gate that writes label_kind_changes.csv) is tested separately, not by this gate."
+  },
+  "outcomes": [
+    "pass",
+    "pass_with_warning",
+    "fail",
+    "ignored"
+  ],
+  "runner": {
+    "include_git_flag": "--include-git",
+    "r1_without_flag": "MANUAL_NOT_RUN",
+    "r1_without_flag_counts_as_passed": false,
+    "case_semantics": "An entry with cases passes only if every case behaves as its own expected outcome states; each case is evaluated independently. An entry without cases is one case named by its entry id.",
+    "completeness": "The gate passes only after every entry and case has run and behaved as stated. If R-1 is MANUAL_NOT_RUN, the gate has not passed."
+  },
+  "proposed_conventions": {
+    "status": "proposed: not a formal gate requirement; to be finalized when the validators are implemented",
+    "diagnostics": "Each validator prints one line 'ERROR [<check_id>] ...' per error and 'WARN [<check_id>] ...' per warning.",
+    "diagnostic_check": "A runner may additionally confirm that a failing case prints the entry's proposed check id. This is optional and not part of the formal acceptance condition.",
+    "fixture_location": "<fixtures_root>/<case id>/",
+    "single_mutation": "Each fault fixture is built from its proposed base fixture with one intended change.",
+    "r1_git_invocation": {
+      "description": "With --include-git, run git check-ignore separately for each of R-1's four listed paths. Quiet mode (-q) is not used, because each run must report the path it found ignored. A single multi-path call is not enough, because it exits 0 when any one path is ignored.",
+      "command": [
+        "git",
+        "check-ignore",
+        "--",
+        "<path>"
+      ],
+      "one_invocation_per_path": true,
+      "case_passes_when": {
+        "exit_code": 0,
+        "stdout_lines": [
+          "<path>"
+        ]
+      },
+      "case_fails_when": [
+        "exit code 1 (the path is not ignored)",
+        "any other non-zero exit code, for example 128 (a Git error)",
+        "stdout missing, or not exactly one line equal to <path>"
+      ],
+      "r1_fails_if_any_case_fails": true
+    }
+  },
+  "validators": {
+    "C1": {
+      "inputs": [
+        "predictions.csv",
+        "arrays.npz",
+        "inference run_manifest.json",
+        "category list files",
+        "approval records listed in the run manifest",
+        "provisional allowed-value config (condition codes)"
+      ]
+    },
+    "C2": {
+      "inputs": [
+        "reliability_scores.csv",
+        "reliability run_manifest.json",
+        "predictions.csv of the scored inference run",
+        "provisional allowed-value config (reliability-training sources)"
+      ]
+    },
+    "C3": {
+      "inputs": [
+        "team_images.csv",
+        "photo files at VG_DATA_ROOT/<relative_path>",
+        "category list files",
+        "provisional allowed-value config (condition codes)"
+      ]
+    },
+    "C4": {
+      "inputs": [
+        "run_manifest.json",
+        "files listed in outputs"
+      ]
+    }
+  },
+  "counts": {
+    "entries": 50,
+    "by_contract": {
+      "Repo": 1,
+      "C1": 20,
+      "C2": 12,
+      "C3": 12,
+      "C4": 5
+    },
+    "executable_cases": 59,
+    "c4_clean_subtests": 5
+  },
+  "entries": [
+    {
+      "id": "R-1",
+      "id_origin": "assigned",
+      "row": 1,
+      "contract": "Repo",
+      "kind": "repo_ignore",
+      "input_type": "sample_paths",
+      "fixture": "Sample paths `x.zip`, `data/a.jpg`, `team_photos/b.jpg`, `.env`",
+      "expected_text": "`git check-ignore` reports all four ignored",
+      "catching_check": "`.gitignore` rules",
+      "expected": {
+        "outcome": "ignored",
+        "tool": "git check-ignore",
+        "condition": "every listed path is reported as ignored"
+      },
+      "cases": [
+        {
+          "id": "R-1.a",
+          "path": "x.zip",
+          "expected": {
+            "outcome": "ignored"
+          }
+        },
+        {
+          "id": "R-1.b",
+          "path": "data/a.jpg",
+          "expected": {
+            "outcome": "ignored"
+          }
+        },
+        {
+          "id": "R-1.c",
+          "path": "team_photos/b.jpg",
+          "expected": {
+            "outcome": "ignored"
+          }
+        },
+        {
+          "id": "R-1.d",
+          "path": ".env",
+          "expected": {
+            "outcome": "ignored"
+          }
+        }
+      ],
+      "proposed": {
+        "note": "Run only with --include-git; see proposed_conventions.r1_git_invocation."
+      }
+    },
+    {
+      "id": "C1-CLEAN",
+      "id_origin": "assigned",
+      "row": 2,
+      "contract": "C1",
+      "kind": "clean",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set (GSD + team rows, matching `npz`)",
+      "expected_text": "Pass",
+      "catching_check": "—",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C1"
+    },
+    {
+      "id": "C1-APPROVAL-1",
+      "id_origin": "assigned",
+      "row": 3,
+      "contract": "C1",
+      "kind": "positive",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set + list mismatch + matching approval record",
+      "expected_text": "Pass",
+      "catching_check": "Provenance gate, approval branch",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [],
+        "note": "The inference list differs from the collection list so that some rows change kind; one approval record lists exactly the changed rows and is referenced from the inference run manifest."
+      }
+    },
+    {
+      "id": "G1-1",
+      "id_origin": "gate_list",
+      "row": 4,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-1 duplicate (`inference_run_id`, `image_id`)",
+      "expected_text": "Fail",
+      "catching_check": "Key uniqueness",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.key_unique"
+        ]
+      }
+    },
+    {
+      "id": "G1-2",
+      "id_origin": "gate_list",
+      "row": 5,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-2 two `classifier_run_id`s in one file",
+      "expected_text": "Fail",
+      "catching_check": "One checkpoint per file",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.single_classifier_run_id"
+        ]
+      }
+    },
+    {
+      "id": "G1-3",
+      "id_origin": "gate_list",
+      "row": 6,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-3 a row with split `pilot`",
+      "expected_text": "Fail",
+      "catching_check": "Allowed splits",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.split_allowed"
+        ]
+      }
+    },
+    {
+      "id": "G1-4",
+      "id_origin": "gate_list",
+      "row": 7,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-4 `gsd_test` row with `in_classifier_training=true`",
+      "expected_text": "Fail",
+      "catching_check": "GSD-test leakage",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.gsd_test_leakage"
+        ]
+      }
+    },
+    {
+      "id": "G1-5",
+      "id_origin": "gate_list",
+      "row": 8,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-5 `label_kind` wrong for the list",
+      "expected_text": "Fail",
+      "catching_check": "label_kind rule",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.label_kind"
+        ],
+        "note": "Change label_kind on a GSD row, which has no provenance fields, so the provenance checks cannot also fire."
+      }
+    },
+    {
+      "id": "G1-6",
+      "id_origin": "gate_list",
+      "row": 9,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-6 `pred_label` not in the list",
+      "expected_text": "Fail",
+      "catching_check": "List membership",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.pred_in_list"
+        ]
+      }
+    },
+    {
+      "id": "G1-7",
+      "id_origin": "gate_list",
+      "row": 10,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-7 `top1_prob` ≠ max softmax of logits",
+      "expected_text": "Fail",
+      "catching_check": "Logit consistency",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.top1_softmax"
+        ]
+      }
+    },
+    {
+      "id": "G1-8",
+      "id_origin": "gate_list",
+      "row": 11,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-8 `logits` width ≠ list length",
+      "expected_text": "Fail",
+      "catching_check": "Array shape",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.logits_width"
+        ]
+      }
+    },
+    {
+      "id": "G1-9",
+      "id_origin": "gate_list",
+      "row": 12,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-9 `npz` IDs ≠ CSV IDs",
+      "expected_text": "Fail",
+      "catching_check": "Array/CSV match",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.npz_ids"
+        ]
+      }
+    },
+    {
+      "id": "G1-10",
+      "id_origin": "gate_list",
+      "row": 13,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-10 one physical item in both team splits",
+      "expected_text": "Fail",
+      "catching_check": "Split separation",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.item_split_separation"
+        ]
+      }
+    },
+    {
+      "id": "G1-11",
+      "id_origin": "gate_list",
+      "row": 14,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-11 same list, `label_kind` ≠ `label_kind_at_collection`",
+      "expected_text": "Fail",
+      "catching_check": "Provenance, same-list branch",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.provenance_same_list"
+        ],
+        "note": "Change label_kind_at_collection on a same-list team row and leave label_kind correct; changing label_kind instead would also violate G1-5."
+      }
+    },
+    {
+      "id": "G1-12",
+      "id_origin": "gate_list",
+      "row": 15,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-12 different list, a kind changes, no approval record",
+      "expected_text": "Fail",
+      "catching_check": "Provenance review gate",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-APPROVAL-1",
+        "check_ids": [
+          "C1.provenance_review_gate"
+        ],
+        "note": "Remove the approval record and its manifest entry."
+      }
+    },
+    {
+      "id": "G1-13",
+      "id_origin": "gate_list",
+      "row": 16,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-13 approval record lists different `image_id`s from the changed rows",
+      "expected_text": "Fail",
+      "catching_check": "Approval must match exactly",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-APPROVAL-1",
+        "check_ids": [
+          "C1.approval_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "C1-APPROVAL-2",
+      "id_origin": "assigned",
+      "row": 17,
+      "contract": "C1",
+      "kind": "positive",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set + two collection-time lists, each with its own matching record",
+      "expected_text": "Pass",
+      "catching_check": "Provenance gate, several records",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [],
+        "note": "Team rows come from two collection-time lists, both different from the inference list and both with kind changes; one exact approval record per list."
+      }
+    },
+    {
+      "id": "G1-14",
+      "id_origin": "gate_list",
+      "row": 18,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-14 two collection-time lists with changes, but only one record",
+      "expected_text": "Fail",
+      "catching_check": "Records must cover all changed rows",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-APPROVAL-2",
+        "check_ids": [
+          "C1.approval_coverage"
+        ],
+        "note": "Remove one of the two approval records and its manifest entry."
+      }
+    },
+    {
+      "id": "G1-15",
+      "id_origin": "gate_list",
+      "row": 19,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-15 two `inference_run_id`s in one file",
+      "expected_text": "Fail",
+      "catching_check": "One `inf` run per file",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.single_inference_run_id"
+        ]
+      }
+    },
+    {
+      "id": "G1-16",
+      "id_origin": "gate_list",
+      "row": 20,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-16 two `checkpoint_sha256` values in one file",
+      "expected_text": "Fail",
+      "catching_check": "One checkpoint per file",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.single_checkpoint_sha256"
+        ]
+      }
+    },
+    {
+      "id": "G1-17",
+      "id_origin": "gate_list",
+      "row": 21,
+      "contract": "C1",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G1-17 `classifier_run_id` ≠ the `inf` run manifest's",
+      "expected_text": "Fail",
+      "catching_check": "Match with run manifest",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C1",
+      "proposed": {
+        "base": "C1-CLEAN",
+        "check_ids": [
+          "C1.manifest_match"
+        ],
+        "note": "Change classifier_run_id on every row, so the one-value-per-file check still passes."
+      }
+    },
+    {
+      "id": "C2-CLEAN",
+      "id_origin": "assigned",
+      "row": 22,
+      "contract": "C2",
+      "kind": "clean",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set (all three methods)",
+      "expected_text": "Pass",
+      "catching_check": "—",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C2"
+    },
+    {
+      "id": "C2-PENDING-TA",
+      "id_origin": "assigned",
+      "row": 23,
+      "contract": "C2",
+      "kind": "positive",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set + `gsd_test` source rows",
+      "expected_text": "Pass **with warning**",
+      "catching_check": "**[Pending TA]** flag",
+      "expected": {
+        "outcome": "pass_with_warning",
+        "exit_code": 0
+      },
+      "validator": "C2",
+      "warning": {
+        "source_text": "**[Pending TA]**: not for final results until approved",
+        "required_text": "[Pending TA]: not for final results until approved",
+        "source_formatting": "source_text is Markdown; ** marks bold and is not part of the printed text"
+      },
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [],
+        "warning_check_ids": [
+          "C2.pending_ta_source"
+        ]
+      }
+    },
+    {
+      "id": "G2-1",
+      "id_origin": "gate_list",
+      "row": 24,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-1 `score` of 1.2, and one empty `score`",
+      "expected_text": "Fail",
+      "catching_check": "Range / required",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "cases": [
+        {
+          "id": "G2-1.a",
+          "description": "one row with score 1.2; no other defect",
+          "expected": {
+            "outcome": "fail",
+            "exit_code": 1
+          }
+        },
+        {
+          "id": "G2-1.b",
+          "description": "one row with an empty score; no other defect",
+          "expected": {
+            "outcome": "fail",
+            "exit_code": 1
+          }
+        }
+      ],
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.score"
+        ],
+        "note": "Apply each fault to an lr or mlp row, so the baseline identity check cannot also fire."
+      }
+    },
+    {
+      "id": "G2-2",
+      "id_origin": "gate_list",
+      "row": 25,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-2 duplicate row key",
+      "expected_text": "Fail",
+      "catching_check": "Key uniqueness",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.key_unique"
+        ],
+        "note": "Duplicate one whole row; the coverage check reports only missing scores."
+      }
+    },
+    {
+      "id": "G2-3",
+      "id_origin": "gate_list",
+      "row": 26,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-3 (`inference_run_id`, `image_id`) absent from contract 1",
+      "expected_text": "Fail",
+      "catching_check": "Join integrity",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.join_c1"
+        ],
+        "note": "Add a row for an image absent from contract 1 instead of renaming an existing row, so coverage stays intact."
+      }
+    },
+    {
+      "id": "G2-4",
+      "id_origin": "gate_list",
+      "row": 27,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-4 `classifier_run_id` ≠ the `inf` run's",
+      "expected_text": "Fail",
+      "catching_check": "Provenance copy",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.classifier_run_id_c1"
+        ],
+        "note": "Change classifier_run_id on every row."
+      }
+    },
+    {
+      "id": "G2-5",
+      "id_origin": "gate_list",
+      "row": 28,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-5 two `inference_run_id`s in one `rel` file",
+      "expected_text": "Fail",
+      "catching_check": "One scored run",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.single_scored_run"
+        ],
+        "note": "When a file holds more than one inference_run_id, the cross-contract checks are not evaluated."
+      }
+    },
+    {
+      "id": "G2-6",
+      "id_origin": "gate_list",
+      "row": 29,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-6 a team image missing for one method",
+      "expected_text": "Fail",
+      "catching_check": "Coverage",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.coverage"
+        ]
+      }
+    },
+    {
+      "id": "G2-7",
+      "id_origin": "gate_list",
+      "row": 30,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-7 baseline score ≠ `top1_prob`",
+      "expected_text": "Fail",
+      "catching_check": "Baseline identity",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.baseline_identity"
+        ]
+      }
+    },
+    {
+      "id": "G2-8",
+      "id_origin": "gate_list",
+      "row": 31,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-8 baseline with `reliability_train_source` ≠ `none`",
+      "expected_text": "Fail",
+      "catching_check": "Baseline source",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.baseline_source"
+        ],
+        "note": "source value requires provisional-configuration review.",
+        "fixture_constraint": "For G2-8, use crossfit_gsd_train, not gsd_test, as the fixture source. This avoids independently triggering the pending-TA warning while testing the baseline-source fault."
+      }
+    },
+    {
+      "id": "G2-9",
+      "id_origin": "gate_list",
+      "row": 32,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-9 GSD-split row with `diagnostic=false`",
+      "expected_text": "Fail",
+      "catching_check": "Diagnostic flag",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.diagnostic_flag"
+        ]
+      }
+    },
+    {
+      "id": "G2-10",
+      "id_origin": "gate_list",
+      "row": 33,
+      "contract": "C2",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G2-10 an `lr` row with `reliability_train_source=none`",
+      "expected_text": "Fail",
+      "catching_check": "`none` only for the baseline",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C2",
+      "proposed": {
+        "base": "C2-CLEAN",
+        "check_ids": [
+          "C2.trained_source_not_none"
+        ]
+      }
+    },
+    {
+      "id": "C3-CLEAN",
+      "id_origin": "assigned",
+      "row": 34,
+      "contract": "C3",
+      "kind": "clean",
+      "input_type": "fixture_directory",
+      "fixture": "Clean set (generated JPEGs)",
+      "expected_text": "Pass",
+      "catching_check": "—",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C3"
+    },
+    {
+      "id": "G3-1",
+      "id_origin": "gate_list",
+      "row": 35,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-1 a `P-…` item",
+      "expected_text": "Fail",
+      "catching_check": "No pilot rows",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.no_pilot"
+        ],
+        "note": "Rename the row consistently (image_id, physical_item_id, file name, path), so only the pilot rule applies."
+      }
+    },
+    {
+      "id": "G3-2",
+      "id_origin": "gate_list",
+      "row": 36,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-2 one physical item in both splits",
+      "expected_text": "Fail",
+      "catching_check": "Split separation",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.item_split_separation"
+        ]
+      }
+    },
+    {
+      "id": "G3-3",
+      "id_origin": "gate_list",
+      "row": 37,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-3 verifier = collector (differs only by case)",
+      "expected_text": "Fail",
+      "catching_check": "Different person",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.verifier_differs"
+        ]
+      }
+    },
+    {
+      "id": "G3-4",
+      "id_origin": "gate_list",
+      "row": 38,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-4 `sha256` ≠ file",
+      "expected_text": "Fail",
+      "catching_check": "Fingerprint",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.sha256_file"
+        ]
+      }
+    },
+    {
+      "id": "G3-5",
+      "id_origin": "gate_list",
+      "row": 39,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-5 two rows, same file",
+      "expected_text": "Fail",
+      "catching_check": "Duplicate file",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.duplicate_file"
+        ],
+        "note": "Overwrite one row's file with another row's bytes and update its sha256, so only the duplicate rule applies."
+      }
+    },
+    {
+      "id": "G3-6",
+      "id_origin": "gate_list",
+      "row": 40,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-6 truncated JPEG; PNG saved as `.jpg`",
+      "expected_text": "Fail",
+      "catching_check": "Full JPEG decode",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "cases": [
+        {
+          "id": "G3-6.a",
+          "description": "one truncated JPEG; no other defect",
+          "expected": {
+            "outcome": "fail",
+            "exit_code": 1
+          }
+        },
+        {
+          "id": "G3-6.b",
+          "description": "one file of PNG data saved with a .jpg name; no other defect",
+          "expected": {
+            "outcome": "fail",
+            "exit_code": 1
+          }
+        }
+      ],
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.jpeg_integrity"
+        ],
+        "note": "Update the sha256 of the damaged file, so only the decode rule applies."
+      }
+    },
+    {
+      "id": "G3-7",
+      "id_origin": "gate_list",
+      "row": 41,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-7 JPEG with GPS coordinates",
+      "expected_text": "Fail",
+      "catching_check": "No GPS",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.no_gps"
+        ]
+      }
+    },
+    {
+      "id": "G3-8",
+      "id_origin": "gate_list",
+      "row": 42,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-8 `label_kind_at_collection` wrong for its list",
+      "expected_text": "Fail",
+      "catching_check": "label_kind rule",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.label_kind_at_collection"
+        ]
+      }
+    },
+    {
+      "id": "G3-9",
+      "id_origin": "gate_list",
+      "row": 43,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-9 missing `category_list_id_at_collection`",
+      "expected_text": "Fail",
+      "catching_check": "Required field",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.required_field"
+        ]
+      }
+    },
+    {
+      "id": "G3-10",
+      "id_origin": "gate_list",
+      "row": 44,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-10 split value `test`",
+      "expected_text": "Fail",
+      "catching_check": "Allowed splits",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.split_allowed"
+        ]
+      }
+    },
+    {
+      "id": "G3-11",
+      "id_origin": "gate_list",
+      "row": 45,
+      "contract": "C3",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G3-11 `category_list_id_at_collection` names a list with no category file",
+      "expected_text": "Fail",
+      "catching_check": "Known list ID",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C3",
+      "proposed": {
+        "base": "C3-CLEAN",
+        "check_ids": [
+          "C3.unknown_category_list"
+        ]
+      }
+    },
+    {
+      "id": "C4-CLEAN",
+      "id_origin": "assigned",
+      "row": 46,
+      "contract": "C4",
+      "kind": "clean",
+      "input_type": "fixture_directory",
+      "fixture": "Clean manifests (one per stage)",
+      "expected_text": "Pass",
+      "catching_check": "—",
+      "expected": {
+        "outcome": "pass",
+        "exit_code": 0
+      },
+      "validator": "C4",
+      "cases": [
+        {
+          "id": "C4-CLEAN.clf",
+          "code": "clf",
+          "stage": "classifier",
+          "description": "clean classifier run manifest",
+          "expected": {
+            "outcome": "pass",
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "C4-CLEAN.inf",
+          "code": "inf",
+          "stage": "inference",
+          "description": "clean inference run manifest",
+          "expected": {
+            "outcome": "pass",
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "C4-CLEAN.rel",
+          "code": "rel",
+          "stage": "reliability",
+          "description": "clean reliability run manifest",
+          "expected": {
+            "outcome": "pass",
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "C4-CLEAN.eval",
+          "code": "eval",
+          "stage": "evaluation",
+          "description": "clean evaluation run manifest",
+          "expected": {
+            "outcome": "pass",
+            "exit_code": 0
+          }
+        },
+        {
+          "id": "C4-CLEAN.col",
+          "code": "col",
+          "stage": "collection_export",
+          "description": "clean collection_export run manifest",
+          "expected": {
+            "outcome": "pass",
+            "exit_code": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G4-1",
+      "id_origin": "gate_list",
+      "row": 47,
+      "contract": "C4",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G4-1 `run_id` code ≠ `stage`",
+      "expected_text": "Fail",
+      "catching_check": "Run-ID format",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C4",
+      "proposed": {
+        "base": "C4-CLEAN.rel",
+        "check_ids": [
+          "C4.run_id_stage"
+        ]
+      }
+    },
+    {
+      "id": "G4-2",
+      "id_origin": "gate_list",
+      "row": 48,
+      "contract": "C4",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G4-2 `rel` manifest without `scored_inference_run_id`",
+      "expected_text": "Fail",
+      "catching_check": "Required by stage",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C4",
+      "proposed": {
+        "base": "C4-CLEAN.rel",
+        "check_ids": [
+          "C4.stage_required"
+        ]
+      }
+    },
+    {
+      "id": "G4-3",
+      "id_origin": "gate_list",
+      "row": 49,
+      "contract": "C4",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G4-3 an absolute path in `outputs`",
+      "expected_text": "Fail",
+      "catching_check": "Relative paths only",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C4",
+      "proposed": {
+        "base": "C4-CLEAN.rel",
+        "check_ids": [
+          "C4.relative_paths"
+        ],
+        "note": "Use an obviously synthetic absolute path, never a real personal path."
+      }
+    },
+    {
+      "id": "G4-4",
+      "id_origin": "gate_list",
+      "row": 50,
+      "contract": "C4",
+      "kind": "fault",
+      "input_type": "fixture_directory",
+      "fixture": "G4-4 output sha256 ≠ file",
+      "expected_text": "Fail",
+      "catching_check": "Fingerprint",
+      "expected": {
+        "outcome": "fail",
+        "exit_code": 1
+      },
+      "validator": "C4",
+      "proposed": {
+        "base": "C4-CLEAN.rel",
+        "check_ids": [
+          "C4.output_sha256"
+        ]
+      }
+    }
+  ]
+}

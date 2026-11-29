@@ -1,0 +1,7 @@
+{
+  "status": "provisional: values are not final and may change without changing any file format",
+  "reliability_train_sources": ["none", "gsd_test", "crossfit_gsd_train"],
+  "reliability_train_sources_note": "none is for the baseline only. Which source is used for real training is not decided.",
+  "pending_ta_sources": ["gsd_test"],
+  "pending_ta_sources_note": "Rows using these sources are flagged '[Pending TA]: not for final results until approved'."
+}

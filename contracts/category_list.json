@@ -1,0 +1,14 @@
+{
+  "schema": "category_list",
+  "status": "proposed convention (the plan fixes the versioning rules, not the column names)",
+  "location": "configs/categories/<category_list_id>.csv",
+  "identifier": "The file name without .csv is the category_list_id (e.g. K37-draft). One ID per list. IDs must not contain path separators or '..'.",
+  "immutability": "A category file never changes once used. A changed list gets a new file with a new ID.",
+  "row_order": "The order of rows defines the logits column order.",
+  "contents": "List contents are provisional until approved.",
+  "format": "CSV, UTF-8, header row, comma-separated",
+  "columns": [
+    {"name": "class_name", "type": "str", "required": "R", "rule": "Exact GroceryStoreDataset fine-class name; unique within the file."},
+    {"name": "gsd_class_id", "type": "int", "required": "R", "rule": "The class's integer ID in GroceryStoreDataset classes.csv."}
+  ]
+}

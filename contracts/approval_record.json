@@ -1,0 +1,13 @@
+{
+  "schema": "label_kind_approval_record",
+  "status": "proposed convention",
+  "location": "configs/approvals/label_kind_changes_<from>_to_<to>.csv (kept out of Git: records contain initials)",
+  "meaning": "Approves the rows whose label_kind changed between collection-time list <from> and the classifier's list <to>. One record per collection-time list involved.",
+  "format": "CSV, UTF-8, header row, comma-separated",
+  "columns": [
+    {"name": "image_id", "type": "str", "required": "R", "rule": "A changed row's image_id; unique within the record."},
+    {"name": "approved_by", "type": "str", "required": "R", "rule": "Initials of the approver."},
+    {"name": "approved_date", "type": "date", "required": "R", "rule": "YYYY-MM-DD, a real calendar date."}
+  ],
+  "matching": "The inference run manifest lists each record in label_kind_approvals with its sha256. The contract-1 validator requires: record sha256 matches; <to> equals category_list_id; each record's image_ids are exactly the changed rows collected under <from>; every collection-time list with changed rows has exactly one record; no record for a list without changes."
+}

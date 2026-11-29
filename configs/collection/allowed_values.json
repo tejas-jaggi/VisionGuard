@@ -1,0 +1,7 @@
+{
+  "status": "provisional: values are not final and may change without changing any file format",
+  "condition_codes": ["PLN", "CLT", "HND", "BAG"],
+  "condition_codes_note": "Currently documented photo conditions (plain, cluttered, hand-held, bagged); provisional.",
+  "unfamiliar_codes": [],
+  "unfamiliar_codes_note": "Not decided yet. While empty, any UNF:<code> label fails validation."
+}

@@ -1,0 +1,70 @@
+{
+  "contract": "C1",
+  "title": "classifier to reliability: predictions.csv + arrays.npz",
+  "version": "v0",
+  "producer": "inference run (stage inference, run-ID code inf)",
+  "consumers": ["reliability", "evaluation"],
+  "location": "VG_DATA_ROOT/outputs/inference/<inference_run_id>/",
+  "files": {
+    "predictions.csv": {
+      "format": "CSV, UTF-8, header row, comma-separated",
+      "grain": "one row per (inference_run_id, image_id), unique within the file",
+      "key": ["inference_run_id", "image_id"],
+      "single_valued": ["inference_run_id", "classifier_run_id", "checkpoint_sha256"],
+      "columns": [
+        {"name": "inference_run_id", "type": "str", "required": "R", "rule": "The inf run that wrote this file; key part 1."},
+        {"name": "classifier_run_id", "type": "str", "required": "R", "rule": "The clf training run that produced the checkpoint; identical on every row."},
+        {"name": "image_id", "type": "str", "required": "R", "rule": "Key part 2. GSD: index path, e.g. train/Fruit/Apple/Golden-Delicious/Golden-Delicious_001.jpg. Team: photo ID without extension."},
+        {"name": "source", "type": "str", "required": "R", "allowed": ["gsd", "team"]},
+        {"name": "split", "type": "str", "required": "R", "allowed": ["gsd_train", "gsd_val", "gsd_test", "team_dev", "team_final"], "rule": "pilot is never allowed."},
+        {"name": "physical_item_id", "type": "str", "required": "R_team", "rule": "e.g. C-K-BANA-01."},
+        {"name": "category_list_id", "type": "str", "required": "R", "rule": "The clf run's category list, e.g. K37-draft."},
+        {"name": "true_label", "type": "str", "required": "R", "rule": "GSD fine-class name, or UNF:<code> for unfamiliar team items (code list provisional)."},
+        {"name": "label_kind", "type": "str", "required": "R", "allowed": ["known", "unfamiliar"], "rule": "label_kind rule for this row's category_list_id. Used for analysis."},
+        {"name": "category_list_id_at_collection", "type": "str", "required": "R_team", "rule": "Copied unchanged from contract 3 (collection provenance)."},
+        {"name": "label_kind_at_collection", "type": "str", "required": "R_team", "allowed": ["known", "unfamiliar"], "rule": "Copied unchanged from contract 3."},
+        {"name": "condition", "type": "str", "required": "R_team", "rule": "A condition code from the provisional collection config."},
+        {"name": "pred_label", "type": "str", "required": "R", "rule": "Must be a name in the category list."},
+        {"name": "top1_prob", "type": "float", "required": "R", "rule": "0-1. Must equal the maximum softmax of this row's logits (within 1e-6)."},
+        {"name": "in_classifier_training", "type": "bool", "required": "R", "rule": "true if and only if this image is in the clf run's recorded training set."},
+        {"name": "fold", "type": "int", "required": "O", "rule": "Only for cross-fitting runs."},
+        {"name": "preprocess_id", "type": "str", "required": "R", "rule": "Preprocessing identifier; the actual choice is provisional."},
+        {"name": "checkpoint_sha256", "type": "sha256", "required": "R", "rule": "The model file's fingerprint; identical on every row."}
+      ]
+    },
+    "arrays.npz": {
+      "format": "NumPy .npz, loaded without pickle",
+      "arrays": [
+        {"name": "image_id", "dtype": "str", "shape": ["N"]},
+        {"name": "logits", "dtype": "float32", "shape": ["N", "K"], "rule": "K equals the category-list length; columns follow category-file row order."},
+        {"name": "features", "dtype": "float32", "shape": ["N", "d"], "rule": "d >= 1 (512 for the ResNet-18 penultimate layer). Required; whether features are used downstream is provisional."}
+      ],
+      "rule": "The set of image_id values exactly matches predictions.csv. Arrays are joined to the CSV by image_id, never by row order."
+    },
+    "run_manifest.json": {
+      "contract": "C4",
+      "rule": "Stage inference; run_id equals inference_run_id; classifier_run_id equals the CSV value."
+    }
+  },
+  "checks": [
+    "(inference_run_id, image_id) is unique.",
+    "One inference_run_id, classifier_run_id and checkpoint_sha256 per file, matching the inf run manifest.",
+    "No pilot split appears.",
+    "Every gsd_test row has in_classifier_training=false.",
+    "label_kind follows the label_kind rule for the row's category_list_id.",
+    "pred_label is in the list, and the logits width equals the list length.",
+    "top1_prob matches the logits.",
+    "The npz IDs match the CSV.",
+    "No physical_item_id appears in both team_dev and team_final.",
+    "The provenance gate holds (see provenance)."
+  ],
+  "checkpoint_provenance": "The inf run manifest records the checkpoint as exactly one inputs entry whose sha256 equals checkpoint_sha256 and whose path lies under outputs/classifier/<classifier_run_id>/.",
+  "provenance": {
+    "same_list": "category_list_id_at_collection = category_list_id: label_kind must equal label_kind_at_collection; a difference is a hard failure.",
+    "different_list_no_change": "List IDs differ but no row's kind changes: pass.",
+    "different_list_kind_change": "Review gate: passes only when the inf run manifest's label_kind_approvals names one approval record per collection-time list with changes, at configs/approvals/label_kind_changes_<from>_to_<to>.csv. Each record's <from> matches its rows' category_list_id_at_collection, its <to> matches category_list_id, and the records together list exactly the changed rows (none missing, none extra). The record's sha256 must match the manifest entry.",
+    "never_relabelled": "Both label_kind values stay in the file."
+  },
+  "label_kind_rule": "known if and only if true_label is in the category list in question; otherwise unfamiliar. Covers GSD classes outside the list and every UNF: team item.",
+  "item_naming": "Team physical_item_id is C-<K|U>-<CODE>-<NN>; team image_id is <physical_item_id>_<COND>_<take>. A K item never has a UNF: label; a U item always has one."
+}

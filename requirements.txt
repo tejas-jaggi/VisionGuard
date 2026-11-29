@@ -1,0 +1,10 @@
+# VisionGuard - Python dependencies for workstream F (foundations) only.
+#
+# This is a compatibility statement, NOT a frozen environment:
+#  - The team-wide Python version is not chosen yet. It must also support the PyTorch and
+#    torchvision versions the classifier (workstream A) will need; those are not listed here.
+#  - Floors are the major series exercised so far. The only versions exercised (one machine,
+#    2026-11-28) are Python 3.14.0, numpy 2.4.2 and Pillow 12.1.1.
+#  - Exact pins will be added once a shared Python version has been tested by the team.
+numpy>=2.0
+Pillow>=12.0

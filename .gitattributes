@@ -1,0 +1,4 @@
+# Store text files with LF line endings in Git and check them out with LF on every
+# operating system, overriding core.autocrlf. Git decides per file whether it is text;
+# files detected as binary are left untouched.
+* text=auto eol=lf
