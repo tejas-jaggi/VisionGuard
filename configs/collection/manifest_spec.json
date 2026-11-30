@@ -1,0 +1,62 @@
+{
+  "schema": "collection_manifest",
+  "title": "Full-collection manifest: one row per capture (item photos, ID-card photos and rejected takes)",
+  "version": "v1",
+  "status": "proposed: the pilot manifest's 21 columns plus label_source and category_list_id_at_collection. Allowed values below are proposed and need team approval.",
+  "location": "Any CSV file under VG_DATA_ROOT, e.g. team_photos/collection_manifest.csv. Never in Git (it contains initials).",
+  "format": "CSV, UTF-8, header row, comma-separated. Columns must appear exactly in the listed order.",
+  "photo_location": "Each photo is <images_dir>/<photo_id><image_extension> under VG_DATA_ROOT; images_dir comes from the export config.",
+  "image_extension": ".jpg",
+  "id_card_tag": "ID",
+  "naming": {
+    "item_id": "C-<K|U>-<CODE>-<NN>, e.g. C-K-BANA-01. P-... (pilot) rows are never allowed.",
+    "item_photo_id": "<item_id>_<condition>_<take>, e.g. C-K-BANA-01_PLN_1",
+    "id_card_photo_id": "<item_id>_<id_card_tag>_<take>, e.g. C-K-BANA-01_ID_1"
+  },
+  "values": {
+    "phase": ["C"],
+    "kind": ["K", "U"],
+    "capture_type": ["item", "id_card"],
+    "usable": ["yes", "no"],
+    "label_verified": ["yes", "no"],
+    "role": ["team_dev", "team_final"]
+  },
+  "required_codes": {
+    "R": "always required",
+    "O": "optional",
+    "R_known": "required when kind is K; must be blank when kind is U",
+    "R_unfamiliar": "required when kind is U; must be blank when kind is K",
+    "R_item": "required when capture_type is item; must be blank for id_card",
+    "R_rejected": "required when usable is no",
+    "R_usable": "required when usable is yes",
+    "R_usable_item": "required when usable is yes and capture_type is item; a blank or 'no' label_verified makes the manifest INCOMPLETE, not FAIL"
+  },
+  "columns": [
+    {"name": "photo_id", "required": "R", "rule": "Unique. Item photos: <item_id>_<condition>_<take>; ID-card photos: <item_id>_ID_<take>."},
+    {"name": "item_id", "required": "R", "rule": "Physical item ID, C-<K|U>-<CODE>-<NN>. Becomes physical_item_id in team_images.csv."},
+    {"name": "phase", "required": "R", "rule": "C (full collection). Must match the item_id prefix."},
+    {"name": "kind", "required": "R", "rule": "K (known) or U (unfamiliar). Must match the item_id."},
+    {"name": "gsd_class", "required": "R_known", "rule": "Exact class name from the item's collection-time category list."},
+    {"name": "unfamiliar_type", "required": "R_unfamiliar", "rule": "A code from configs/collection/allowed_values.json unfamiliar_codes; exported as UNF:<code>."},
+    {"name": "capture_type", "required": "R", "rule": "item or id_card. ID-card photos are never exported."},
+    {"name": "condition", "required": "R_item", "rule": "A condition code from configs/collection/allowed_values.json."},
+    {"name": "take", "required": "R", "rule": "Integer, 1 or more."},
+    {"name": "usable", "required": "R", "rule": "yes or no. Rejected takes (no) are never exported."},
+    {"name": "reject_reason", "required": "R_rejected", "rule": "Why the take was rejected, e.g. blurry."},
+    {"name": "role", "required": "R", "rule": "team_dev or team_final. The same for every row of an item; an item is never in both."},
+    {"name": "collector", "required": "R", "rule": "Initials only."},
+    {"name": "verifier", "required": "R_usable_item", "rule": "Initials of the label checker; never the collector (case, spaces and dots ignored)."},
+    {"name": "label_verified", "required": "R_usable_item", "rule": "yes once the verifier has checked the label."},
+    {"name": "captured_date", "required": "O", "rule": "YYYY-MM-DD, a real date."},
+    {"name": "setting", "required": "O", "rule": "Free text, e.g. kitchen table. No addresses."},
+    {"name": "device", "required": "O", "rule": "Free text, e.g. phone1."},
+    {"name": "original_filename", "required": "O", "rule": "File name on the phone before renaming."},
+    {"name": "sha256", "required": "R_usable", "rule": "64 lowercase hex characters of the photo file."},
+    {"name": "notes", "required": "O", "rule": "Free text."},
+    {"name": "label_source", "required": "R_usable_item", "rule": "Where the label came from, e.g. PLU sticker, shelf tag, receipt."},
+    {"name": "category_list_id_at_collection", "required": "R", "rule": "The category list in force when this item was collected. The same for every row of an item. Never rewritten."}
+  ],
+  "item_consistency": "Every row of one item_id has the same kind, gsd_class, unfamiliar_type, role and category_list_id_at_collection.",
+  "file_checks": "Every usable photo exists, is a JPEG that fully decodes, has no GPS coordinates (EXIF or XMP) and matches its sha256. Rejected takes are checked the same way when their file is present. No file content appears twice.",
+  "exit_codes": {"0": "PASS", "1": "FAIL", "2": "INCOMPLETE (no errors, but some usable item photos are not label-verified yet)"}
+}

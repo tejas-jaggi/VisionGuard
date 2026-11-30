@@ -1,0 +1,5 @@
+{
+  "description": "Collection export run settings: manifest to team_images.csv.",
+  "manifest_spec": "configs/collection/manifest_spec.json",
+  "images_dir": "team_photos/images"
+}
