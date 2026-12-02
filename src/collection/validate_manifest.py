@@ -144,6 +144,9 @@ def _check_row(ln, r, spec, conditions, unf_codes, lists, config_root, rep):
         rep.error("M.role", f"row {ln}: role '{r['role']}' is a pilot-only value; use team_dev or team_final")
     elif r["role"] and r["role"] not in values["role"]:
         rep.error("M.role", f"row {ln}: role '{r['role']}' must be one of {values['role']}")
+    elif r["kind"] == "U" and r["role"] in spec.get("known_only_roles", []):
+        rep.error("M.unfamiliar_in_dev", f"row {ln}: unfamiliar item {item} cannot be in {r['role']} "
+                                         f"(development photos are known items only)")
     if r["usable"] == "yes":
         if _required(r, "sha256", ln, rep) and not cm.SHA256_RE.match(r["sha256"]):
             rep.error("M.sha256_format", f"row {ln}: sha256 must be 64 lowercase hex")

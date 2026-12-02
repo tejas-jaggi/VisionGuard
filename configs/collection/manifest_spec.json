@@ -8,6 +8,8 @@
   "photo_location": "Each photo is <images_dir>/<photo_id><image_extension> under VG_DATA_ROOT; images_dir comes from the export config.",
   "image_extension": ".jpg",
   "id_card_tag": "ID",
+  "known_only_roles": ["team_dev"],
+  "known_only_roles_note": "Development photos are known items only; unfamiliar (U) items go to team_final.",
   "naming": {
     "item_id": "C-<K|U>-<CODE>-<NN>, e.g. C-K-BANA-01. P-... (pilot) rows are never allowed.",
     "item_photo_id": "<item_id>_<condition>_<take>, e.g. C-K-BANA-01_PLN_1",
@@ -43,7 +45,7 @@
     {"name": "take", "required": "R", "rule": "Integer, 1 or more."},
     {"name": "usable", "required": "R", "rule": "yes or no. Rejected takes (no) are never exported."},
     {"name": "reject_reason", "required": "R_rejected", "rule": "Why the take was rejected, e.g. blurry."},
-    {"name": "role", "required": "R", "rule": "team_dev or team_final. The same for every row of an item; an item is never in both."},
+    {"name": "role", "required": "R", "rule": "team_dev or team_final. The same for every row of an item; an item is never in both. Unfamiliar (U) items are team_final only."},
     {"name": "collector", "required": "R", "rule": "Initials only."},
     {"name": "verifier", "required": "R_usable_item", "rule": "Initials of the label checker; never the collector (case, spaces and dots ignored)."},
     {"name": "label_verified", "required": "R_usable_item", "rule": "yes once the verifier has checked the label."},

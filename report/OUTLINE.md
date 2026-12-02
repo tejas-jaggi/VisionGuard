@@ -27,7 +27,7 @@ Draft structure of the final report, mapped line by line to the course grading i
 |---|---|---|---|
 | Goal and motivation | Photos of grocery items are checked during returns or inventory. Checking every photo by hand is slow; accepting every prediction lets errors through. Goal: accept as many photos as possible while keeping accepted predictions highly accurate | Lead | todo |
 | Use case | A worker photographs an item; the system predicts the category, scores how reliable that prediction is, and accepts it or sends it to a person. Worked example: a clear banana photo scored 0.97 is accepted; a blurry photo scored 0.41 goes to review (illustrative, not results) | Lead | todo |
-| Formulation as an ML problem | Input: an RGB photo. Output: a category ID, a reliability score in [0, 1] and an accept/review decision. Two learning problems: (a) image classification; (b) predicting whether (a)'s prediction is correct. Target from the proposal: at least 95% accuracy on accepted predictions while handling 80% of photos automatically, stated as a target, not a guaranteed result. State which photos the 80% refers to once decided | Lead | waiting (target denominator) |
+| Formulation as an ML problem | Input: an RGB photo. Output: a category ID, a reliability score in [0, 1] and an accept/review decision. Two learning problems: (a) image classification; (b) predicting whether (a)'s prediction is correct. Target from the proposal: at least 95% accuracy on accepted predictions while handling 80% of photos automatically, stated as a target, not a guaranteed result. Report the literal target on all photos (R5). Required wording: 80% known-category coverage does not show that the 80%-of-all-images target was met | Lead | todo |
 
 ## 3. ML approach (40 points)
 
@@ -43,16 +43,16 @@ Draft structure of the final report, mapped line by line to the course grading i
 | Rubric item | Points | What to write | Owner | Status |
 |---|---|---|---|---|
 | Sources and collection process | 5 | **4.1 Training data:** GroceryStoreDataset (cite it; MIT licence; images not redistributed); which splits train what. **4.2 Team photos:** collected by the group, never from an ML dataset; categories (known list, unfamiliar item types); photo conditions (plain background, cluttered background, held in hand, in a clear bag); two conditions per item; ID-card photo per item; phones and settings; GPS removed | Collection lead; classifier owner (4.1) | todo |
-| Curation and organisation | 5 | **4.3 Annotation pipeline:** label source (PLU sticker, shelf tag, receipt); every usable photo label-checked by someone other than its collector; manifest columns; automated validation (JPEG integrity, no GPS, file fingerprints, no item in both splits); export to `team_images.csv`. **4.4 Splits:** development photos (choose thresholds only) and final evaluation photos (reported once); no physical item in both; pilot photos excluded from everything. Table of counts per split, kind and condition | Collection lead | waiting (counts) |
+| Curation and organisation | 5 | **4.3 Annotation pipeline:** label source (PLU sticker, shelf tag, receipt); every usable photo label-checked by someone other than its collector; manifest columns; automated validation (JPEG integrity, no GPS, file fingerprints, no item in both splits); export to `team_images.csv`. **4.4 Splits:** development photos (25 known items × 2 photos, known items only; used only to choose thresholds) and final evaluation photos (reported once): known items, plus unfamiliar items in two separate strata (target: 20 grocery-unfamiliar types and 4 out-of-domain types, 1 item × 2 photos each; record the actual structure if a fallback is used). No physical item in both splits; pilot photos excluded from everything. Table of counts per split, stratum and condition (X1) | Collection lead | waiting (counts) |
 | Quality, effort and innovation | 15–30 | Effort (photos, items, stores, hours), the controlled conditions, unfamiliar items, automated checks. **4.5 Data availability:** link or description | Collection lead | waiting |
 
 ## 5. Experiments and analysis (40 points)
 
 | Rubric item | Points | What to write | Owner | Status |
 |---|---|---|---|---|
-| Results clearly presented | 10 | Metric definitions: coverage, selective risk/accuracy, risk–coverage curve, error-detection AUROC. Main table and risk–coverage figure (requests T1, F1, F2). Known and unfamiliar results reported separately (T4) | Evaluation owner | waiting |
-| Conclusions well justified and sound | 10 | Which method is statistically significantly better, from the paired item-level bootstrap with Holm correction (T3). Whether the 95% / 80% target was met on development, then on final evaluation. Honest note that the matched-coverage comparison is not a deployable threshold | Evaluation owner; all | waiting |
-| Quality, thoroughness and innovation | 10–20 | Per-condition breakdown (T5), design variations (T6), failure examples (F4), limitations: few errors in a small development set, unfamiliar items that resemble known ones, GSD validation split missing some categories | All | waiting |
+| Results clearly presented | 10 | Metric definitions: coverage, selective risk/accuracy, risk–coverage curve, AURC, error-detection AUROC. Risk–coverage curves on known photos (R1), AURC and AUROC tables (R2, R3), threshold table for each stratum: known, grocery-unfamiliar, out-of-domain, all photos (R4) | Evaluation owner | waiting |
+| Conclusions well justified and sound | 10 | Which method is statistically significantly better: the three ΔAURC comparisons with 95% intervals and Holm-adjusted p-values (R2). Whether the literal target was met (R5). Prevalence sensitivity curve (R6), with the caption saying it is not an estimate of real-world prevalence. Matched-80% coverage table (R7) labelled secondary, not an independently selected operating point. Label-kind changes (R8) | Evaluation owner; all | waiting |
+| Quality, thoroughness and innovation | 10–20 | Per-condition breakdown (X3), design variations (X2), failure examples (X5), limitations: few errors in a small development set, unfamiliar items that resemble known ones, GSD validation split missing some categories | All | waiting |
 
 ## 6. Application / demo (optional)
 - How a worker would use it; screenshot or notebook walk-through of accept vs review.
@@ -72,7 +72,6 @@ Draft structure of the final report, mapped line by line to the course grading i
 
 ## Open items for the team
 1. How the data link is provided (dataset images are not redistributed; team photos may be private).
-2. Which photos the 80% target refers to: all final-evaluation photos, or known-category photos only.
-3. Which design variations are run.
-4. How the Data section is split between the collection lead and the classifier owner.
-5. Report template and submission format (check the course site).
+2. Which design variations are run.
+3. How the Data section is split between the collection lead and the classifier owner.
+4. Report template and submission format (check the course site).

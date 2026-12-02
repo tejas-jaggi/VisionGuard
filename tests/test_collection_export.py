@@ -145,6 +145,10 @@ class ExportTest(unittest.TestCase):
         self.edit("C-K-YONI-01_CLT_1", role="team_dev")
         self.assertRefused("M.item_split_separation")
 
+    def test_refuses_unfamiliar_item_in_dev(self):
+        self.edit_item("C-U-ZZAA-01", role="team_dev")
+        self.assertRefused("M.unfamiliar_in_dev")
+
     def test_refuses_several_collection_time_lists(self):
         self.edit_item("C-K-YONI-01", category_list_id_at_collection="FX4-c")
         self.assertRefused("2 collection-time category lists")

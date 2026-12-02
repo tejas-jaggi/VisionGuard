@@ -89,6 +89,10 @@ class ManifestValidatorTest(unittest.TestCase):
         self.edit("C-K-YONI-01_CLT_1", role="team_dev")
         self.assertFails("M.item_split_separation")
 
+    def test_unfamiliar_item_in_dev_fails(self):
+        self.edit_item("C-U-ZZAA-01", role="team_dev")
+        self.assertFails("M.unfamiliar_in_dev")
+
     def test_verifier_equal_to_collector_ignoring_case_and_dots_fails(self):
         self.edit("C-K-GRSM-01_PLN_1", verifier="e.f.")
         self.assertFails("M.verifier_differs")
