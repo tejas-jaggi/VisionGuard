@@ -1,0 +1,16 @@
+{
+  "description": "Reliability run: scores every team_dev and team_final photo of one inference run with each method configuration below. Logistic regression and the MLP train on the same rows with the same folds.",
+  "status": "draft: null values are not chosen yet. They are proposed by the stage owner and approved by the team before real training; the run refuses to start while any value is null.",
+  "reliability_train_source": "gsd_test",
+  "methods": [
+    {"method_config_id": "baseline-top1-v1", "method": "baseline"},
+    {"method_config_id": "lr-scores-features-v1", "method": "lr", "inputs": "scores+features"},
+    {"method_config_id": "mlp-scores-features-v1", "method": "mlp", "inputs": "scores+features"},
+    {"method_config_id": "lr-scores-only-v1", "method": "lr", "inputs": "scores"}
+  ],
+  "cross_validation": {"n_folds": null, "selection_metric": null},
+  "lr": {"estimator": null, "search_grid": null},
+  "mlp": {"estimator": null, "search_grid": null},
+  "seeds": {"folds": null, "lr": null, "mlp": null},
+  "settings_note": "cross_validation: number of stratified folds over the training rows, and the scikit-learn scorer that selects hyperparameters. estimator: fixed settings passed unchanged to scikit-learn's LogisticRegression (lr) or MLPClassifier (mlp), without random_state (seeds come from seeds). search_grid: each searched setting mapped to its list of candidate values."
+}
