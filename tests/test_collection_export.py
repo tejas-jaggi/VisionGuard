@@ -74,7 +74,7 @@ class ExportTest(unittest.TestCase):
         rows = self.read_rows(self.export())
         ids = [r["image_id"] for r in rows]
         self.assertEqual(len(ids), 8)
-        self.assertFalse(any("_ID_" in i for i in ids), "ID-card photos must never be exported")
+        self.assertFalse(any("_IDC_" in i for i in ids), "ID-card photos must never be exported")
         self.assertNotIn("C-K-BANA-01_PLN_2", ids, "rejected takes must never be exported")
 
     def test_columns_and_values(self):
@@ -126,8 +126,12 @@ class ExportTest(unittest.TestCase):
         self.assertRefused("M.no_pilot")
 
     def test_refuses_unverified_labels(self):
-        self.edit("C-K-GRSM-01_HND_1", label_verified="no")
+        self.edit("C-K-GRSM-01_HND_1", label_verified="")
         self.assertRefused("INCOMPLETE")
+
+    def test_refuses_label_disagreement(self):
+        self.edit("C-K-GRSM-01_HND_1", label_verified="no")
+        self.assertRefused("M.label_verified")
 
     def test_refuses_missing_verifier(self):
         self.edit("C-K-GRSM-01_HND_1", verifier="", label_verified="")
@@ -163,13 +167,65 @@ class ExportTest(unittest.TestCase):
 
     def test_refuses_manifest_with_only_rejected_or_id_card_rows(self):
         for r in self.ws.rows:
-            if r["capture_type"] == "item":
+            if r["capture_type"] == "photo":
                 r.update(usable="no", reject_reason="blurry", verifier="", label_verified="", label_source="")
         self.assertRefused("no usable item photos")
 
     def test_rejected_takes_and_id_cards_are_skipped_not_refused(self):
         self.assertEqual(sum(1 for r in self.ws.rows if r["usable"] == "no"), 1)
         self.export()                                   # does not raise
+
+    def test_corrupt_rejected_take_does_not_block_export(self):
+        b = self.ws.images["C-K-BANA-01_PLN_2"]
+        self.ws.images["C-K-BANA-01_PLN_2"] = b[: len(b) // 2]
+        rows = self.read_rows(self.export())
+        self.assertNotIn("C-K-BANA-01_PLN_2", [r["image_id"] for r in rows])
+
+    def test_refuses_inconsistent_unfamiliar_strata(self):
+        cfg = self.ws.config_root / "configs" / "collection" / "allowed_values.json"
+        cfg.write_text(json.dumps(dict(fx.COLLECTION_CFG, unfamiliar_codes_grocery=["ZZAA", "ZZOD"])), encoding="utf-8")
+        self.assertRefused("M.unfamiliar_strata")
+
+    def test_contract_3_unchanged_and_strata_reported(self):
+        buf = io.StringIO()
+        path = self.ws.write()
+        run_dir = ex.export(path, self.ws.data_root, config_root=self.ws.config_root, out=buf,
+                            git_info=fx.GIT, now=NOW, rand=lambda: 1)
+        header = (run_dir / "team_images.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
+        self.assertEqual(header, ex.C3_COLS)                         # contract 3 columns unchanged
+        self.assertIn("INFO unfamiliar photos by stratum: grocery_unfamiliar 2, out_of_domain 0", buf.getvalue())
+
+    def test_out_of_domain_item_is_exported_and_counted(self):
+        fx.add_unfamiliar_item(self.ws, "C-U-ZZOD-01", "ZZOD")
+        buf = io.StringIO()
+        run_dir = ex.export(self.ws.write(), self.ws.data_root, config_root=self.ws.config_root, out=buf,
+                            git_info=fx.GIT, now=NOW, rand=lambda: 1)
+        rows = {r["image_id"]: r for r in self.read_rows(run_dir)}
+        self.assertEqual(rows["C-U-ZZOD-01_PLN_1"]["true_label"], "UNF:ZZOD")
+        self.assertEqual(rows["C-U-ZZOD-01_PLN_1"]["label_kind_at_collection"], "unfamiliar")
+        self.assertNotIn("C-U-ZZOD-01_IDC_1", rows)
+        self.assertIn("INFO unfamiliar photos by stratum: grocery_unfamiliar 2, out_of_domain 2", buf.getvalue())
+        code, out = self.validator("validate_c3.py", run_dir / "team_images.csv")
+        self.assertEqual(code, 0, out)
+
+    def test_refuses_malformed_unfamiliar_codes_without_a_run_folder(self):
+        cfg = self.ws.config_root / "configs" / "collection" / "allowed_values.json"
+        for bad in (dict(unfamiliar_codes=None),
+                    dict(unfamiliar_codes=["ZZAA", "ZZOD", "zz-a"], unfamiliar_codes_grocery=["ZZAA", "zz-a"])):
+            with self.subTest(bad=bad):
+                cfg.write_text(json.dumps(dict(fx.COLLECTION_CFG, **bad)), encoding="utf-8")
+                self.assertRefused("M.unfamiliar_strata")
+
+    def test_refuses_gps_in_corrupt_rejected_take(self):
+        self.ws.images["C-K-BANA-01_PLN_2"] = fx.truncated(fx.gps_jpeg_bytes())
+        self.assertRefused("M.no_gps")
+
+    def test_source_photos_are_never_modified(self):
+        self.ws.write()
+        before = {p: p.read_bytes() for p in (self.ws.data_root / fx.IMAGES_DIR).iterdir()}
+        self.export()
+        after = {p: p.read_bytes() for p in (self.ws.data_root / fx.IMAGES_DIR).iterdir()}
+        self.assertEqual(before, after)
 
 
 if __name__ == "__main__":

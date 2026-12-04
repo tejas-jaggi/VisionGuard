@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "validators"))
 from foundation import common as cm                    # noqa: E402
 from foundation import run_manifest as rm              # noqa: E402
 from collection import validate_manifest as vm         # noqa: E402
+from collection import strata as st                    # noqa: E402
 import validate_c3                                      # noqa: E402  (contract-3 validator, used as a self-check)
 
 C3_COLS = cm.contract_columns("c3_team_images", "team_images.csv")
@@ -46,7 +47,7 @@ def build_rows(rows, col_run_id, images_dir, spec, lists):
     """Turn validated manifest rows into contract-3 rows: usable item photos only."""
     out = []
     for _, r in rows:
-        if r["capture_type"] != "item" or r["usable"] != "yes":
+        if r["capture_type"] != "photo" or r["usable"] != "yes":
             continue
         lid = r["category_list_id_at_collection"]
         label = r["gsd_class"] if r["kind"] == "K" else f"UNF:{r['unfamiliar_type']}"
@@ -82,7 +83,7 @@ def export(manifest_path, data_root, config_path=DEFAULT_CONFIG, config_root=cm.
         rep.finish(buf)
         raise ExportRefused(f"manifest is {rep.status}; nothing exported\n{buf.getvalue().rstrip()}")
 
-    usable = [(ln, r) for ln, r in rows if r["capture_type"] == "item" and r["usable"] == "yes"]
+    usable = [(ln, r) for ln, r in rows if r["capture_type"] == "photo" and r["usable"] == "yes"]
     if not usable:
         raise ExportRefused("manifest has no usable item photos; nothing exported")
     list_ids = sorted({r["category_list_id_at_collection"] for _, r in usable})
@@ -109,6 +110,11 @@ def export(manifest_path, data_root, config_path=DEFAULT_CONFIG, config_root=cm.
             raise RuntimeError(f"written team_images.csv fails contract 3 (run marked failed)\n{buf.getvalue()}")
     print(f"INFO exported {len(c3_rows)} usable item photos; skipped {skipped} ID-card photos and rejected takes",
           file=out)
+    unf = [r["true_label"] for r in c3_rows if r["true_label"].startswith(st.UNF_PREFIX)]
+    if unf:
+        strata = st.unfamiliar_strata(cm.load_json(config_root / "configs" / "collection" / "allowed_values.json"))
+        counts = {s: sum(1 for lab in unf if st.stratum_of(lab, strata) == s) for s in st.KEYS}
+        print("INFO unfamiliar photos by stratum: " + ", ".join(f"{s} {n}" for s, n in counts.items()), file=out)
     print(f"RESULT: OK {run.dir.relative_to(Path(data_root).resolve()).as_posix()}/team_images.csv", file=out)
     return run.dir
 
