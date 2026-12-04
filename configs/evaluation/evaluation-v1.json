@@ -1,0 +1,8 @@
+{
+  "description": "Evaluation run: thresholds chosen on known team_dev photos and applied once to team_final; metrics, the three primary comparisons with bootstrap intervals, the prevalence curve and the results package.",
+  "status": "draft: null values are not chosen yet, and the run refuses to start while any value is null. The unfamiliar-code mapping is a proposal awaiting team approval.",
+  "seeds": {"bootstrap": null, "prevalence_bands": null},
+  "prevalence_bands": {"n_resamples": null, "level": null},
+  "unfamiliar_strata": {"grocery_unfamiliar": [], "out_of_domain": []},
+  "unfamiliar_strata_note": "Maps each unfamiliar code (the <code> in UNF:<code>) to its reporting stratum. The code list is not decided yet; an unfamiliar photo whose code is not listed here stops the run."
+}
