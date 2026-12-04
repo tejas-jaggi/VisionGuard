@@ -204,6 +204,7 @@ class ClassifierRun:
     train_folds: object = None                          # tuple of fold numbers for a fold run, else None
     selection_list_path: str = ""                       # "" when the run had no selection set
     config_preprocess: object = None                    # the preprocess block of the run's recorded config
+    config_fine_tune: object = None                     # model.fine_tune of the run's recorded config
     gsd_path: str = ""                                  # the dataset input the run recorded ("" if none)
     gsd_sha256: str = ""
     training_list_sha256: str = ""                      # hash of the list bytes training_image_ids were read from
@@ -321,7 +322,9 @@ def load_classifier_run(data_root, classifier_run_id, config_root):
                          selection_image_ids=tuple(r["image_id"] for r in sel_rows),
                          train_folds=tuple(ts["folds"]["train_folds"]) if "folds" in ts else None,
                          selection_list_path=sel["image_list"]["path"] if sel is not None else "",
-                         config_preprocess=cfg.get("preprocess"), gsd_path=gsd_path,
+                         config_preprocess=cfg.get("preprocess"),
+                         config_fine_tune=cfg["model"].get("fine_tune") if isinstance(cfg.get("model"), dict) else None,
+                         gsd_path=gsd_path,
                          gsd_sha256=gsd_hashes[0], training_list_sha256=ts["image_list"]["sha256"],
                          selection_list_sha256=sel["image_list"]["sha256"] if sel is not None else "")
 

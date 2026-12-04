@@ -128,7 +128,8 @@ def _load_checkpoint(data_root, clf):
     except Exception as ex:                             # noqa: BLE001 - torch raises many types for a bad file
         raise prov.ProvenanceError(f"cannot load {clf.checkpoint_path}: {_first_line(ex)}") from None
     want = {"classifier_run_id": clf.run_id, "architecture": "resnet18", "category_list_id": clf.category_list_id,
-            "category_list_sha256": clf.category_list_sha256, "category_names": list(clf.category_names)}
+            "category_list_sha256": clf.category_list_sha256, "category_names": list(clf.category_names),
+            "fine_tune": clf.config_fine_tune}                  # must agree with the run's recorded model config
     problems = [f"checkpoint metadata {k} is {meta.get(k)!r}, but the classifier run has {v!r}"
                 for k, v in want.items() if meta.get(k) != v]
     pre_problems = preprocess_problems(meta.get("preprocess"))
@@ -269,10 +270,17 @@ def run_inference(config_path, *, data_root, repo_root=cm.REPO_ROOT, git_info=rm
         except c1.ProvenanceReviewRequired as ex:      # FZ-12: keep the review evidence; no contract-1 file
             c1.write_label_kind_changes(run.dir, ex.changes)
             run.add_output("label_kind_changes.csv")
+            ex.run_dir = Path(run.dir)                  # lets the caller say truthfully where the evidence is
             raise
         c1.write_predictions(run, preds)                # last step: nothing can fail after the files exist
     selection = set(clf.selection_image_ids)
     return InferenceResult(run.dir, len(records), sum(r.image_id in selection for r in records))
+
+
+def _print_notes(ex):
+    """Print the notes attached to an exception (for example a run-manifest finalization failure) to stderr."""
+    for note in getattr(ex, "__notes__", []):
+        print(f"NOTE: {note}", file=sys.stderr)
 
 
 def main(argv=None):
@@ -287,14 +295,29 @@ def main(argv=None):
     try:
         result = run_inference(a.config, data_root=a.data_root, repo_root=a.repo_root)
     except c1.ProvenanceReviewRequired as ex:
-        print(f"ERROR: label_kind review gate (FZ-12): {ex.message}. label_kind_changes.csv is in the failed run "
-              f"folder; no contract-1 file was written", file=sys.stderr)
+        # FZ-12 policy A (approved): say where the evidence is only if it exists; never print the rows themselves.
+        run_dir = getattr(ex, "run_dir", None)
+        notes = getattr(ex, "__notes__", [])
+        n = len(ex.changes)
+        rows, them = (f"{n} changed row", "it") if n == 1 else (f"{n} changed rows", "them")
+        if run_dir is not None and (run_dir / "label_kind_changes.csv").is_file():
+            where = f"label_kind_changes.csv ({rows}) is in the failed run folder {run_dir.name}"
+        else:                                           # state only what is observed; the NOTE (if any) says why
+            folder = f" {run_dir.name}" if run_dir is not None else ""
+            where = (f"label_kind_changes.csv is NOT in the failed run folder{folder}"
+                     f"{' (see NOTE below for why)' if notes else ''}. This command cannot show the {rows}; Python "
+                     f"code that calls classifier.infer.run_inference() receives {them} as "
+                     f"ProvenanceReviewRequired.changes. To write the file again, fix the problem and rerun this command")
+        print(f"ERROR: label_kind review gate (FZ-12): {ex.message}. {where}; no contract-1 file was written",
+              file=sys.stderr)
+        _print_notes(ex)
         return 1
     except (ConfigError, prov.ProvenanceError) as ex:   # refused before any run folder was created
         print(f"ERROR: {ex}", file=sys.stderr)
         return 1
     except (RuntimeError, OSError, ValueError) as ex:   # a started run is recorded as failed in its manifest
         print(f"ERROR: {type(ex).__name__}: {ex}", file=sys.stderr)
+        _print_notes(ex)                                # e.g. a finalization failure attached by the run helper
         return 1
     print(f"inference run written: {result.run_dir.name} ({result.rows} rows; {result.selection_rows} of them are "
           f"images the classifier used for model selection)")

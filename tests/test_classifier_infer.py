@@ -4,9 +4,11 @@ A synthetic GSD-shaped ZIP, synthetic team JPEGs listed in a synthetic contract-
 CPU for two epochs, temporary folders for the config root and VG_DATA_ROOT, and a stub instead of Git. No real
 dataset image, team or pilot photo, or downloaded weight is used, and nothing is written into the repository.
 The config tests need no PyTorch; the inference tests are skipped (and reported as skipped) without it."""
+import contextlib
 import copy
 import csv
 import datetime as dt
+import functools
 import hashlib
 import importlib.util
 import io
@@ -613,6 +615,244 @@ class InferenceRunTest(unittest.TestCase):
             zip_path.write_bytes(original)
         self.assertRegex(str(err), "changed while")
         self.assertEqual(sorted(p.name for p in run_dir.iterdir()), ["run_manifest.json"])
+
+    def test_final_manifest_check_failing_after_contract_1_files_were_written_leaves_no_usable_files(self):
+        """Investigation B: predictions.csv changes after write_predictions recorded it (same rows, different bytes),
+        so the final contract-4 check fails. validate_c1 does not read the manifest status or output hashes, so any
+        contract-1 files left behind would still pass it; none may be left."""
+        real = infer.c1.write_predictions
+
+        def write_then_touch(run, preds):
+            real(run, preds)
+            with open(Path(run.dir) / "predictions.csv", "ab") as fh:
+                fh.write(b"\n")
+        with mock.patch.object(infer.c1, "write_predictions", write_then_touch):
+            err, run_dir = self.attempt(inference_config(), 0x2801)
+        self.assertIsInstance(err, rm.ManifestError)
+        self.assertIn("C4.output_sha256", str(err))
+        self.assertEqual(sorted(p.name for p in run_dir.iterdir()), ["run_manifest.json"])
+        m = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((m["status"], m["outputs"]), ("failed", []))
+        p = self.validator("validate_c1.py", run_dir, "--config-root", self.repo)
+        self.assertEqual(p.returncode, 1, p.stdout)
+
+    def test_review_gate_exception_survives_a_finalization_failure(self):
+        """The FZ-12 review-gate exception (which infer.main reports specially) must not be replaced when the
+        failed run's manifest also fails its final check."""
+        col = "col-20261204-090700-0c07"
+        self.make_team_export(self.data, [("C-K-MILK-02_PLN_1", "team_dev", "Arla-Standard-Milk", "FXA-b", "known",
+                                           (240, 240, 250))], col)
+        real = rm.check_manifest
+
+        def failing_check(m, data_root, manifest_path=None):
+            rep = real(m, data_root, manifest_path)
+            if m.get("stage") == "inference":
+                rep.error("C4.simulated", "simulated final-check failure")
+            return rep
+        cfg = inference_config(input={"source": "team", "team_images": f"outputs/collection_export/{col}/team_images.csv"})
+        with mock.patch.object(rm, "check_manifest", failing_check):
+            err, run_dir = self.attempt(cfg, 0x2802)
+        self.assertIsInstance(err, c1.ProvenanceReviewRequired)
+        self.assertIn("C4.simulated", "\n".join(getattr(err, "__notes__", [])))
+        # FZ-12 policy A (approved): the CSV is removed with the other recorded outputs, the manifest says so, and the
+        # complete change information stays on the exception for the calling code.
+        m = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((m["status"], m["outputs"]), ("failed", []))
+        self.assertEqual(sorted(p.name for p in run_dir.iterdir()), ["run_manifest.json"])
+        self.assertEqual(err.changes, [{"image_id": "C-K-MILK-02_PLN_1", "true_label": "Arla-Standard-Milk",
+                                        "from_list": "FXA-b", "from_kind": "known", "to_list": "FXA-a",
+                                        "to_kind": "unfamiliar"}])
+
+    # --- FZ-12 policy A (approved): what the command line says about label_kind_changes.csv ----------------------
+    def review_gate_cli(self, rand, fail_final_check):
+        """Run the real command line on an export whose only row changes label_kind (Git stubbed, fixed run ID)."""
+        col = "col-20261204-091000-0d10"
+        if not (self.data / "outputs/collection_export" / col).exists():
+            self.make_team_export(self.data, [("C-K-MILK-03_PLN_1", "team_dev", "Arla-Standard-Milk", "FXA-b", "known",
+                                               (240, 240, 250))], col)
+        rel = write_inference_config(self.repo, inference_config(
+            input={"source": "team", "team_images": f"outputs/collection_export/{col}/team_images.csv"}), f"cli{rand}.json")
+        real = rm.check_manifest
+
+        def failing_check(m, data_root, manifest_path=None):
+            rep = real(m, data_root, manifest_path)
+            if m.get("stage") == "inference":
+                rep.error("C4.simulated", "simulated final-check failure")
+            return rep
+        stub = functools.partial(infer.run_inference, git_info=GIT, now=NOW, rand=lambda: rand)
+        out = io.StringIO()
+        with contextlib.ExitStack() as stack, redirect_stderr(out):
+            stack.enter_context(mock.patch.object(infer, "run_inference", stub))
+            if fail_final_check:
+                stack.enter_context(mock.patch.object(rm, "check_manifest", failing_check))
+            code = infer.main(["--config", rel, "--data-root", str(self.data), "--repo-root", str(self.repo)])
+        return code, out.getvalue(), self.data / "outputs" / "inference" / f"inf-20261204-090000-{rand:04x}"
+
+    def test_review_gate_cli_points_to_the_kept_csv_when_finalization_succeeds(self):
+        code, err, run_dir = self.review_gate_cli(0x3002, fail_final_check=False)
+        self.assertEqual(code, 1)
+        self.assertIn(f"label_kind_changes.csv (1 changed row) is in the failed run folder {run_dir.name}", err)
+        self.assertNotIn("NOTE:", err)
+        csv_bytes = (run_dir / "label_kind_changes.csv").read_bytes()
+        self.assertEqual(csv_bytes, b"image_id,true_label,from_list,from_kind,to_list,to_kind\n"
+                                    b"C-K-MILK-03_PLN_1,Arla-Standard-Milk,FXA-b,known,FXA-a,unfamiliar\n")
+        m = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["status"], "failed")
+        self.assertEqual(m["outputs"], [{"path": f"outputs/inference/{run_dir.name}/label_kind_changes.csv",
+                                         "sha256": hashlib.sha256(csv_bytes).hexdigest()}])
+
+    def test_review_gate_cli_is_truthful_when_finalization_also_fails(self):
+        code, err, run_dir = self.review_gate_cli(0x3001, fail_final_check=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(sorted(p.name for p in run_dir.iterdir()), ["run_manifest.json"])
+        self.assertEqual(json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))["outputs"], [])
+        self.assertNotIn("is in the failed run folder", err)                   # never claims a file that is gone
+        self.assertIn(f"label_kind_changes.csv is NOT in the failed run folder {run_dir.name} (see NOTE below", err)
+        self.assertNotIn("C-K-MILK-03_PLN_1", err)                              # rows are not printed by default
+        self.assertIn("This command cannot show the 1 changed row", err)        # what a CLI user does NOT have
+        self.assertIn("receives it as ProvenanceReviewRequired.changes", err)   # what a library caller does have
+        self.assertNotIn("1 changed row are", err)                              # singular grammar
+        self.assertIn("rerun this command", err)
+        self.assertIn("NOTE: run manifest finalization also failed", err)       # why the CSV is gone
+
+    def test_review_gate_cli_never_invents_a_cause_for_a_missing_csv(self):
+        """If the CSV is missing and no finalization NOTE explains it, the message must not claim a cause."""
+        empty = self.data / "outputs" / "inference" / "inf-20261204-090000-3003"
+        empty.mkdir(parents=True)
+        changes = [{"image_id": f"C-K-MILK-0{k}_PLN_1", "true_label": "Arla-Standard-Milk", "from_list": "FXA-b",
+                    "from_kind": "known", "to_list": "FXA-a", "to_kind": "unfamiliar"} for k in (4, 5)]
+
+        def gate(*args, **kwargs):
+            ex = c1.ProvenanceReviewRequired(changes)
+            ex.run_dir = empty
+            raise ex
+        out = io.StringIO()
+        with mock.patch.object(infer, "run_inference", gate), redirect_stderr(out):
+            code = infer.main(["--config", "configs/inference/x.json", "--data-root", str(self.data)])
+        err = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn(f"label_kind_changes.csv is NOT in the failed run folder {empty.name}.", err)
+        self.assertNotIn("final manifest check", err)
+        self.assertNotIn("NOTE", err)
+        self.assertIn("This command cannot show the 2 changed rows", err)
+        self.assertIn("receives them as ProvenanceReviewRequired.changes", err)
+
+    def test_cli_shows_the_finalization_note_for_any_failed_run(self):
+        """Patch 1 attaches a finalization failure to the run's own exception as a note; the general error handler
+        of the command line must print it too, not only the FZ-12 handler."""
+        rel = write_inference_config(self.repo, inference_config(), "cli_note.json")
+        real = rm.check_manifest
+
+        def failing_check(m, data_root, manifest_path=None):
+            rep = real(m, data_root, manifest_path)
+            if m.get("stage") == "inference":
+                rep.error("C4.simulated", "simulated final-check failure")
+            return rep
+
+        def crash(run, preds):
+            raise RuntimeError("simulated failure writing contract 1")
+        stub = functools.partial(infer.run_inference, git_info=GIT, now=NOW, rand=lambda: 0x3004)
+        out = io.StringIO()
+        with mock.patch.object(infer, "run_inference", stub), mock.patch.object(rm, "check_manifest", failing_check), \
+                mock.patch.object(infer.c1, "write_predictions", crash), redirect_stderr(out):
+            code = infer.main(["--config", rel, "--data-root", str(self.data), "--repo-root", str(self.repo)])
+        err = out.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR: RuntimeError: simulated failure writing contract 1", err)
+        self.assertIn("NOTE: run manifest finalization also failed: ManifestError: [C4.simulated]", err)
+
+    def test_checkpoint_fine_tune_must_match_the_classifier_run_config(self):
+        """Provenance: the checkpoint's fine_tune metadata must agree with model.fine_tune in the classifier run's
+        recorded config (the same way the preprocess block is compared)."""
+        run_id = self.forge_classifier_run(0x0b30, meta={"fine_tune": "head_only"})   # config says "full"
+        err, run_dir = self.attempt(inference_config(classifier_run_id=run_id), 0x2901)
+        self.assertIsInstance(err, prov.ProvenanceError)
+        self.assertRegex(str(err), "fine_tune")
+        self.assertIsNone(run_dir)
+
+    def test_recorded_fine_tune_comes_from_the_run_config_and_consistent_runs_still_load(self):
+        """config_fine_tune is model.fine_tune of the classifier run's recorded config (here "full", set by the
+        synthetic config); a run whose config AND checkpoint both say head_only is consistent and still runs."""
+        recorded = json.loads((self.data / "outputs/classifier" / CLF_ID / "run_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(recorded["config"]["model"]["fine_tune"], "full")
+        self.assertEqual(self.clf.config_fine_tune, "full")
+        head_cfg = fx.write_config(self.repo, fx.config(model={"architecture": "resnet18", "initial_weights": {"source": "none"},
+                                                              "fine_tune": "head_only"}), name="head_only.json")
+        run_id = self.forge_classifier_run(0x0b31, meta={"fine_tune": "head_only"}, cfg_rel=head_cfg)
+        self.assertEqual(prov.load_classifier_run(self.data, run_id, self.repo).config_fine_tune, "head_only")
+        err, run_dir = self.attempt(inference_config(classifier_run_id=run_id), 0x2902)
+        self.assertIsNone(err)
+        self.assertEqual(json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))["status"], "ok")
+
+    def test_failed_collection_export_run_is_refused_and_left_unchanged(self):
+        """M1: a contract-3 export whose collection_export manifest says status failed is never used, and the
+        refusal touches neither the export nor its photos."""
+        col = "col-20261204-090800-0c08"
+        self.make_team_export(self.data, TEAM[:2], col)
+        folder = self.data / "outputs" / "collection_export" / col
+        manifest = folder / "run_manifest.json"
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        self.assertEqual(m["status"], "ok")                                     # a valid export until now
+        m["status"] = "failed"
+        manifest.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
+
+        def snapshot():
+            files = [p for p in list(folder.rglob("*")) + list((self.data / "team_photos" / col).rglob("*")) if p.is_file()]
+            return {p.relative_to(self.data).as_posix(): p.read_bytes() for p in files}
+        before = snapshot()
+        err, run_dir = self.attempt(inference_config(input={"source": "team", "team_images":
+                                                            f"outputs/collection_export/{col}/team_images.csv"}), 0x2a01)
+        self.assertIsInstance(err, prov.ProvenanceError)
+        self.assertRegex(str(err), f"not the manifest of an ok collection_export run {col}")
+        self.assertIsNone(run_dir)
+        self.assertEqual(snapshot(), before)
+
+    def test_selection_image_list_is_recorded_as_an_inference_input_with_its_exact_hash(self):
+        """M2: every inference run records the classifier's selection list (path and sha256 of the actual file)."""
+        sel_path = f"outputs/classifier/{CLF_ID}/selection_images.csv"
+        on_disk = hashlib.sha256((self.data / sel_path).read_bytes()).hexdigest()
+        clf_m = json.loads((self.data / "outputs/classifier" / CLF_ID / "run_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(clf_m["training_set"]["selection_set"]["image_list"], {"path": sel_path, "sha256": on_disk})
+        for name, result in (("gsd", self.gsd_all), ("team", self.team)):
+            with self.subTest(source=name):
+                m = json.loads((result.run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual([i for i in m["inputs"] if i["path"] == sel_path], [{"path": sel_path, "sha256": on_disk}])
+
+    def forge_overlapping_run(self, rand):
+        """A classifier run copied from the trained one whose selection list also lists one training image. Every
+        hash and count is consistent, so load_classifier_run reaches its overlap check."""
+        run_id = f"clf-20261204-090000-{rand:04x}"
+        src = self.data / "outputs" / "classifier" / CLF_ID
+        m = json.loads((src / "run_manifest.json").read_text(encoding="utf-8"))
+        train_bytes = (src / "training_images.csv").read_bytes()
+        image_id, _, class_name = train_bytes.decode("utf-8").splitlines()[1].split(",")
+        sel_bytes = (src / "selection_images.csv").read_bytes() + f"{image_id},gsd_val,{class_name}\n".encode("utf-8")
+        ts = json.loads(json.dumps(m["training_set"]).replace(CLF_ID, run_id))
+        ts["selection_set"]["image_list"]["sha256"] = hashlib.sha256(sel_bytes).hexdigest()
+        ts["selection_set"]["image_count"] += 1
+        with rm.Run.start("classifier", self.cfg_rel, data_root=self.data, repo_root=self.repo, seeds=m["seeds"],
+                          device="cpu", git_info=GIT, now=NOW, run_id=run_id, category_list_id=m["category_list_id"],
+                          training_set=ts) as run:
+            (run.dir / "training_images.csv").write_bytes(train_bytes)
+            run.add_output("training_images.csv")
+            (run.dir / "selection_images.csv").write_bytes(sel_bytes)
+            run.add_output("selection_images.csv")
+            model, old = cmodel.load_checkpoint(src / "checkpoint.pt")
+            cmodel.save_checkpoint(run.dir / "checkpoint.pt", model, dict(old, classifier_run_id=run_id))
+            run.add_output("checkpoint.pt")
+            run.add_input(fx.GSD_REL)
+        self.assertEqual(json.loads((run.dir / "run_manifest.json").read_text(encoding="utf-8"))["status"], "ok")
+        return run_id, image_id
+
+    def test_image_in_both_the_training_and_selection_lists_is_refused(self):
+        """M3: an adversarial run (consistent hashes, counts and output records) listing one image in both lists."""
+        run_id, overlap = self.forge_overlapping_run(0x0b40)
+        with self.assertRaisesRegex(prov.ProvenanceError, "both the training and selection lists"):
+            prov.load_classifier_run(self.data, run_id, self.repo)
+        err, run_dir = self.attempt(inference_config(classifier_run_id=run_id), 0x2a03)
+        self.assertIsInstance(err, prov.ProvenanceError)
+        self.assertRegex(str(err), "both the training and selection lists")
+        self.assertIsNone(run_dir)
 
     def test_inference_run_folders_and_files_are_write_once(self):
         cfg = inference_config()

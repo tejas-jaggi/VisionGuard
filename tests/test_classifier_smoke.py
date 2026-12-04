@@ -500,6 +500,30 @@ class TrainingRunTest(unittest.TestCase):
         self.assertIn("ERROR", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
 
+    def test_command_line_shows_the_finalization_note_when_a_failed_run_also_fails_finalization(self):
+        """Patch 1 attaches a finalization failure to the run's own exception as a note; train.main must print it."""
+        import functools
+        real = rm.check_manifest
+
+        def failing_check(m, data_root, manifest_path=None):
+            rep = real(m, data_root, manifest_path)
+            if m.get("stage") == "classifier":
+                rep.error("C4.simulated", "simulated final-check failure")
+            return rep
+
+        def crash(*args, **kwargs):
+            raise RuntimeError("simulated training crash")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, data = fx.make_roots(tmp, real_images=True)
+            cfg_rel = fx.write_config(repo, fx.config())
+            stub = functools.partial(train.run_training, repo_root=repo, git_info=GIT, now=NOW, rand=lambda: 0x0c01)
+            with mock.patch.object(train, "run_training", stub), mock.patch.object(rm, "check_manifest", failing_check), \
+                    mock.patch.object(train, "_fit", crash), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                code = train.main(["--config", cfg_rel, "--data-root", str(data)])
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR: RuntimeError: simulated training crash", err.getvalue())
+        self.assertIn("NOTE: run manifest finalization also failed: ManifestError: [C4.simulated]", err.getvalue())
+
     def scripted_accuracy(self, accuracies, snapshots):
         """Replace the selection accuracy by a script, keeping a copy of the weights at each epoch's evaluation."""
         script = iter(accuracies)

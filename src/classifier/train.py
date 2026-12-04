@@ -355,6 +355,8 @@ def main(argv=None):
         return 1
     except (RuntimeError, OSError, ValueError) as ex:   # a started run is recorded as failed in its manifest
         print(f"ERROR: {type(ex).__name__}: {ex}", file=sys.stderr)
+        for note in getattr(ex, "__notes__", []):      # e.g. a finalization failure attached by the run helper
+            print(f"NOTE: {note}", file=sys.stderr)
         return 1
     print(f"classifier run written: {Path(run_dir).name}")
     return 0
