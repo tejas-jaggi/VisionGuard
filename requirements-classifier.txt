@@ -1,0 +1,10 @@
+# VisionGuard - classifier-only dependencies (workstream A). Install requirements.txt first.
+#
+# PyTorch builds come from the PyTorch package index, so choose ONE index URL:
+#   NVIDIA GPU, CUDA 12.6 build (the build tested on 2026-11-29 on an RTX 3050 Ti Laptop GPU):
+#     python -m pip install -r requirements-classifier.txt --index-url https://download.pytorch.org/whl/cu126
+#   CPU only (no NVIDIA GPU):
+#     python -m pip install -r requirements-classifier.txt --index-url https://download.pytorch.org/whl/cpu
+# Other official builds exist (e.g. CUDA 13.0 and 13.2); use one only after testing it on your machine.
+torch==2.14.1
+torchvision==0.29.1
