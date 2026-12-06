@@ -2,7 +2,7 @@
 
 Computes every reported number from one reliability run (contract 2) joined to its scored inference run (contract 1) on (`inference_run_id`, `image_id`): thresholds, metrics, the primary comparisons, the prevalence curve, and the tables and figures for the report.
 
-> **Status: scaffold.** The modules define their interfaces; their functions raise `NotImplementedError` until they are implemented.
+> **Status: implemented and tested on synthetic runs only.** The repository config still has null values (seeds, band settings and the unfamiliar-code mapping), so a run with it is refused until those are chosen.
 
 | File | What it does |
 |---|---|
@@ -52,10 +52,48 @@ Written to `VG_DATA_ROOT/outputs/evaluation/<eval_run_id>/` under exactly these 
 | R7 | `table_matched_coverage.csv` |
 | R8 | `table_label_kind_changes.csv` |
 
-## Usage (once implemented)
+## Usage
 
 ```
 python src/evaluation/run_evaluation.py --reliability-run <rel_run_id>
+python validators/validate_c4.py "$VG_DATA_ROOT/outputs/evaluation/<eval_run_id>/run_manifest.json"
 ```
 
-Tests: `tests/test_evaluation.py`.
+- `--config` and `--config-root` select another config; `--data-root` overrides `VG_DATA_ROOT`.
+- `--no-figures` writes the tables only. The two figures need matplotlib, which is not in `requirements.txt` yet; without it, a run that asks for figures is refused before anything is written.
+- Exit code: 0 means the run was written and its folder passed the checks below; 1 means it was refused or failed.
+- A refused run writes nothing and creates no run folder. It is refused when the config has a null or invalid value, either input run fails its contract check or is marked `failed`, a primary-comparison configuration is missing, there are no known development or known final photos, or a final photo does not fall in exactly one group (an unfamiliar code missing from the mapping, or an unfamiliar photo without an `UNF:<code>` label).
+- After writing, the run checks its own folder: every results file exists and no table uses the forbidden wording (a failure keeps the folder, with its manifest marked `failed`), and the manifest passes the contract-4 check.
+
+### Config: `configs/evaluation/evaluation-v1.json`
+
+| Key | Meaning |
+|---|---|
+| `seeds.bootstrap` | Seed of the paired item bootstrap for the three primary comparisons (10,000 resamples, 95%, fixed in code) |
+| `seeds.prevalence_bands` | Seed of the stratified item bootstrap for the prevalence-curve bands |
+| `prevalence_bands.n_resamples`, `prevalence_bands.level` | Number of resamples and the band level (between 0 and 1) |
+| `unfamiliar_strata.grocery_unfamiliar`, `unfamiliar_strata.out_of_domain` | The unfamiliar codes (the `<code>` in `UNF:<code>`) in each group; a code may appear in only one |
+
+### Run folder
+
+Each run folder `VG_DATA_ROOT/outputs/evaluation/<eval_run_id>/` holds the results package above, plus:
+
+| File | Contents |
+|---|---|
+| `threshold_records.csv` | Each configuration's τ, N, A, E and branch, written before any final photo is used |
+| `evaluation_summary.json` | Photo counts per split and group, the actual unfamiliar share π̂ and grocery share q̂, the bootstrap and band settings with their seeds, and any input warnings |
+| `run_manifest.json` | Contract 4, with `upstream_run_ids` (the reliability run, then its scored inference run) |
+
+Every CSV row starts with `eval_run_id` and `upstream_run_ids`; each figure carries both in its caption and in its PNG metadata.
+
+## Tests
+
+`tests/test_evaluation.py` uses hand-computed toy examples and synthetic runs from `tests/synthetic_runs.py`. It covers:
+
+- **Metrics:** a 10-photo toy with tie groups against hand-computed AURC and AUROC; risk undefined (never 0) with no acceptances; AUROC ties counted as ½; AURC unchanged when scores are replaced by their ranks.
+- **The threshold rule:** its four worked examples (main branch, fallback 1, accept none, a tie group kept whole) and the integer tests at their boundaries.
+- **No peeking:** thresholds are chosen with the final photos replaced by an object that fails on any use, and scrambling the final scores leaves every threshold unchanged.
+- **The bootstrap:** items resampled with all their photos, one resample shared by every configuration, a fixed seed reproducing the intervals, and resamples with no errors kept and counted.
+- **The prevalence curve:** equal to the pooled values at the actual composition (exactly with fractions), and defined when an unfamiliar group is empty.
+- **Inputs:** the join by `image_id`, diagnostic rows dropped, each final photo in exactly one group, label-kind changes listed, and failed or invalid runs refused.
+- **Complete runs:** every results file with its run IDs, a manifest that passes the contract-4 check, groups reported separately with counts, the wording rules, a rerun giving identical results, the command line, and a reliability run from the reliability stage evaluated end to end.

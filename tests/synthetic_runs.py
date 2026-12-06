@@ -6,6 +6,9 @@ Everything is generated into a temporary folder (a Workspace):
   * data_root/outputs/...    a classifier run manifest recording the classifier's training set, and inference
                              runs (predictions.csv, arrays.npz, run_manifest.json) that pass the contract-1
                              validator.
+Unfamiliar team items alternate between two fictional codes, one mapped to each unfamiliar group by
+evaluation_config(). write_reliability_run writes a contract-2 run with controlled scores, so evaluation can be
+tested without training any predictor.
 A planted signal controls how well correct and wrong predictions separate in the model inputs, so the trained
 methods can be checked against chance: each photo gets a hidden difficulty z; harder photos are more often
 predicted wrongly, have a smaller top-1 logit margin, and carry z (plus noise) in their first feature; and
@@ -33,7 +36,12 @@ CLASSES = [("Banana", "BANA", 6), ("Granny-Smith", "GRSM", 1), ("Yellow-Onion", 
 NAMES = [name for name, _, _ in CLASSES]
 SINK_CLASS = "Lemon"                                  # receives a growing share of wrong predictions
 OUT_OF_LIST = ["Kiwi", "Mango"]                       # class names outside SYN6-a
-UNF_CODE = "ZZAA"                                     # the fixtures' fictional unfamiliar code
+UNF_CODE = "ZZAA"                                     # the fixtures' fictional unfamiliar code (grocery group)
+UNF_CODE_OOD = "ZZAB"                                 # a second fictional code (out-of-domain group)
+UNF_CODES = (UNF_CODE, UNF_CODE_OOD)
+CONFIG_IDS = {"baseline-top1-v1": "baseline", "lr-scores-features-v1": "lr", "mlp-scores-features-v1": "mlp",
+              "lr-scores-only-v1": "lr"}
+SIGNAL_STRENGTH = {"lr-scores-features-v1": 2.0, "mlp-scores-features-v1": 1.6, "lr-scores-only-v1": 0.8}
 CONDITION_PAIRS = [("PLN", "CLT"), ("HND", "BAG"), ("PLN", "BAG"), ("CLT", "HND")]
 CLF = "clf-20261202-080000-5c01"
 TRAIN_INF = "inf-20261202-090000-0a01"
@@ -62,15 +70,17 @@ class Workspace:
         self.config_root = self.root / "config_root"
         self.data_root.mkdir(parents=True, exist_ok=True)
         _write_files(self.root, mf.config_files())
+        cm.write_json(self.config_root / "configs" / "collection" / "allowed_values.json",
+                      dict(mf.COLLECTION_CFG, unfamiliar_codes=list(UNF_CODES)))
         cm.write_csv(self.config_root / "configs" / "categories" / f"{LIST_ID}.csv", ["class_name", "gsd_class_id"],
                      [{"class_name": n, "gsd_class_id": str(i)} for n, _, i in CLASSES])
 
     def run_dir(self, stage, run_id):
         return self.data_root / "outputs" / stage / run_id
 
-    def write_config(self, cfg, name="synthetic-v1.json"):
-        """Write a reliability run config into the config root and return its config path."""
-        rel = f"configs/reliability/{name}"
+    def write_config(self, cfg, name="synthetic-v1.json", stage="reliability"):
+        """Write a run config for `stage` into the config root and return its config path."""
+        rel = f"configs/{stage}/{name}"
         (self.config_root / rel).parent.mkdir(parents=True, exist_ok=True)
         cm.write_json(self.config_root / rel, cfg)
         return rel
@@ -87,6 +97,18 @@ def reliability_config(**changes):
                                       "validation_fraction": 0.2, "n_iter_no_change": 20},
                         "search_grid": {"hidden_layer_sizes": [[16]], "alpha": [0.001, 0.1]}},
                 "seeds": {"folds": 0, "lr": 0, "mlp": 0}})
+    cfg.update(changes)
+    return cfg
+
+
+def evaluation_config(**changes):
+    """The repository's evaluation config with small, fast test values in place of the unset ones, and the two
+    fictional unfamiliar codes mapped one to each group. `changes` replace top-level keys."""
+    cfg = json.loads((REPO / "configs" / "evaluation" / "evaluation-v1.json").read_text(encoding="utf-8"))
+    cfg.update({"description": "synthetic test settings", "status": "test values only, never for real results",
+                "seeds": {"bootstrap": 0, "prevalence_bands": 0},
+                "prevalence_bands": {"n_resamples": 200, "level": 0.95},
+                "unfamiliar_strata": {"grocery_unfamiliar": [UNF_CODE], "out_of_domain": [UNF_CODE_OOD]}})
     cfg.update(changes)
     return cfg
 
@@ -171,7 +193,8 @@ def write_inference_run(ws, run_id, *, gsd_test=0, gsd_train=0, dev_items=0, fin
     counts = {}
     items = [("team_dev", True)] * dev_items + [("team_final", True)] * final_items + [("team_final", False)] * unfamiliar_items
     for j, (split, known) in enumerate(items):
-        name, code, _ = CLASSES[j % len(CLASSES)] if known else (f"UNF:{UNF_CODE}", UNF_CODE, None)
+        u = UNF_CODES[(j - dev_items - final_items) % len(UNF_CODES)]
+        name, code, _ = CLASSES[j % len(CLASSES)] if known else (f"UNF:{u}", u, None)
         counts[code] = counts.get(code, 0) + 1
         item = f"C-{'K' if known else 'U'}-{code}-{counts[code]:02d}"
         for cond in CONDITION_PAIRS[j % len(CONDITION_PAIRS)]:
@@ -204,3 +227,46 @@ def write_standard_runs(ws, signal=1.0, seed=0, **scored_changes):
     kw.update(scored_changes)
     write_inference_run(ws, SCORED_INF, **kw)
     return TRAIN_INF, SCORED_INF
+
+
+def write_reliability_run(ws, scored_id=SCORED_INF, training_id=TRAIN_INF, configs=CONFIG_IDS, seed=0,
+                          score=None, mutate=None):
+    """Write a reliability run scoring every team photo of `scored_id` and return its run ID. It passes the
+    contract-2 and contract-4 checks. The baseline copies top1_prob; any other configuration scores a photo
+    sigmoid(strength * (+1 if correct else -1) + noise), strength from SIGNAL_STRENGTH, unless
+    `score(cid, row, rng)` gives the score. `mutate(rows)` may reorder or change the rows before writing."""
+    from foundation import run_manifest as rm
+    rng = np.random.default_rng(seed)
+    rows_c1 = [r for _, r in cm.read_csv(ws.run_dir("inference", scored_id) / "predictions.csv", C1_COLS,
+                                         cm.Report(), "C1")]
+    team = [r for r in rows_c1 if r["split"] in cm.TEAM_SPLITS]
+    cfg_path = ws.write_config({"description": "synthetic scores for evaluation tests",
+                                "methods": [{"method": m, "method_config_id": c} for c, m in configs.items()]},
+                               "synthetic-scores.json")
+    run = rm.Run.start("reliability", cfg_path, data_root=ws.data_root, seeds={"synthetic": seed}, device="cpu",
+                       repo_root=ws.config_root, scored_inference_run_id=scored_id,
+                       training_inference_run_ids=[training_id], upstream_run_ids=[scored_id, training_id], **RUN_KW)
+    with run:
+        rows = []
+        for cid, method in configs.items():
+            for r in team:
+                if method == "baseline":
+                    text = r["top1_prob"]
+                elif score:
+                    text = repr(float(score(cid, r, rng)))
+                else:
+                    sign = 1.0 if r["pred_label"] == r["true_label"] else -1.0
+                    z = SIGNAL_STRENGTH.get(cid, 1.0) * sign + rng.normal()
+                    text = repr(float(1.0 / (1.0 + np.exp(-z))))
+                rows.append({"reliability_run_id": run.run_id, "inference_run_id": scored_id,
+                             "classifier_run_id": r["classifier_run_id"], "image_id": r["image_id"],
+                             "split": r["split"], "method": method, "method_config_id": cid,
+                             "reliability_train_source": "none" if method == "baseline" else "gsd_test",
+                             "score": text, "diagnostic": "false"})
+        if mutate:
+            mutate(rows)
+        cm.write_csv(run.dir / "reliability_scores.csv", cm.contract_columns("c2_reliability_scores",
+                                                                             "reliability_scores.csv"), rows)
+        run.add_input(f"outputs/inference/{scored_id}/predictions.csv")
+        run.add_output("reliability_scores.csv")
+    return run.run_id
