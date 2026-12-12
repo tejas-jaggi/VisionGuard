@@ -103,9 +103,11 @@ class FinalValidationFailureTest(_Base):
         self.assertEqual((m["status"], m["outputs"]), ("failed", []))
 
     def test_validation_failure_from_a_stage_field_also_removes_the_outputs(self):
-        """Run.start checks presence only; a malformed stage field is first caught by the final check."""
+        """Run.start refuses a malformed stage field (T-A, tested in test_run_manifest.py); one that appears after a
+        valid start (here written into run.base) is still caught by the final check, which removes the outputs."""
         with self.assertRaisesRegex(rm.ManifestError, "C4.field_type"):
-            with self.start(upstream_run_ids=["not-a-run-id"]) as run:
+            with self.start() as run:
+                run.base["upstream_run_ids"] = ["not-a-run-id"]          # malformed after a valid start
                 self.put(run, "reliability_scores.csv")
         self.assertEqual(self.files(run), ["run_manifest.json"])
         self.assertEqual(self.manifest(run)["status"], "failed")
@@ -179,7 +181,8 @@ class OriginalExceptionTest(_Base):
 
     def test_original_exception_is_preserved_when_finalization_also_fails(self):
         with self.assertRaises(RuntimeError) as cm:
-            with self.start(upstream_run_ids=["not-a-run-id"]) as run:
+            with self.start() as run:
+                run.base["upstream_run_ids"] = ["not-a-run-id"]          # malformed after a valid start
                 self.put(run, "partial.csv")
                 raise RuntimeError("training crashed")
         self.assertNotIsInstance(cm.exception, rm.ManifestError)
@@ -198,7 +201,8 @@ class OriginalExceptionTest(_Base):
             return real_unlink(self, *a, **kw)
         with mock.patch.object(pathlib.Path, "unlink", unlink):
             with self.assertRaises(KeyError) as cm:
-                with self.start(upstream_run_ids=["not-a-run-id"]) as run:
+                with self.start() as run:
+                    run.base["upstream_run_ids"] = ["not-a-run-id"]          # malformed after a valid start
                     self.put(run, "partial.csv")
                     raise KeyError("original")
         notes = "\n".join(getattr(cm.exception, "__notes__", []))

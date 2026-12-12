@@ -8,3 +8,11 @@
 numpy==2.5.4
 Pillow==13.0.0
 scikit-learn==1.9.1
+# Approved 2026-12-06. joblib is imported directly by the reliability stage (saved models); 1.6.0 is the version
+# scikit-learn installed into the tested environment above.
+joblib==1.6.0
+# Approved 2026-12-06 for the required figures (R1, R6); installed into the reference environment on 2026-12-07
+# (only new packages added, none changed) and the figure tests passed. Its own dependencies came in as
+# contourpy 1.4.0, cycler 0.12.1, fonttools 4.69.1, kiwisolver 1.5.1, packaging 26.4, pyparsing 3.3.3,
+# python-dateutil 4.0.0 and tzdata 2026.6 (not pinned here; recorded for reproducibility).
+matplotlib==3.11.2

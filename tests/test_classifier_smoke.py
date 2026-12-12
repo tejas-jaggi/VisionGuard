@@ -507,7 +507,7 @@ class TrainingRunTest(unittest.TestCase):
 
         def failing_check(m, data_root, manifest_path=None):
             rep = real(m, data_root, manifest_path)
-            if m.get("stage") == "classifier":
+            if m.get("stage") == "classifier" and m.get("status") == "failed":    # the final check, not Run.start's
                 rep.error("C4.simulated", "simulated final-check failure")
             return rep
 

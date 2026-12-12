@@ -1,7 +1,7 @@
 {
   "status": "provisional: values are not final and may change without changing any file format",
   "reliability_train_sources": ["none", "gsd_test", "crossfit_gsd_train"],
-  "reliability_train_sources_note": "none is for the baseline only. Which source is used for real training is not decided.",
-  "pending_ta_sources": ["gsd_test"],
-  "pending_ta_sources_note": "Rows using these sources are flagged '[Pending TA]: not for final results until approved'."
+  "reliability_train_sources_note": "none is for the baseline only. gsd_test is the source for training the LR and MLP reliability predictors (a team methodology decision; the classifier never trains on GSD test images). crossfit_gsd_train remains an allowed alternative.",
+  "pending_ta_sources": [],
+  "pending_ta_sources_note": "Empty: no reliability training source requires TA approval. Informing the TA of the methodology does not gate any run, and no reply is awaited. A source listed here would draw a validator warning on its rows."
 }

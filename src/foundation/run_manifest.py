@@ -10,6 +10,11 @@ Typical use:
         run.add_output("reliability_scores.csv")
 
 Start creates VG_DATA_ROOT/outputs/<stage>/<run_id>/ and refuses to reuse an existing folder (write-once).
+Before it creates anything, start also checks the manifest's fixed fields against contract 4 (the same check as
+the final one, with no outputs recorded yet), so a malformed field is refused before any work starts. Start's
+seven explicit refusals (unknown stage, data root inside the repository or missing, config path not under
+configs/, unknown or missing stage fields, run id not matching the stage) and that check raise StartRefused, a
+ValueError. Other errors keep their own types: for example, a config file that cannot be read or is not JSON.
 Leaving the block writes run_manifest.json once: status "ok", or "failed" if an exception escaped (the
 exception is re-raised). The manifest is checked against contract 4 before it is written.
 
@@ -39,6 +44,12 @@ VERSION_PACKAGES = ("numpy", "Pillow", "torch", "torchvision", "scikit-learn")
 
 class ManifestError(RuntimeError):
     """The manifest about to be written does not satisfy contract 4."""
+
+
+class StartRefused(ValueError):
+    """Raised by Run.start's explicit refusals and its early contract-4 check, before any folder is created;
+    nothing was written. Other errors raised while starting (for example an unreadable config file) keep their
+    own types."""
 
 
 _WINERROR_CANT_RESOLVE_FILENAME = 1921
@@ -104,42 +115,48 @@ class Run:
     def start(cls, stage, config_path, *, data_root, seeds, device, repo_root=cm.REPO_ROOT,
               git_info=git_info, now=_utc_now, rand=lambda: secrets.randbits(16), run_id=None, **stage_fields):
         if stage not in cm.STAGE_CODES:
-            raise ValueError(f"unknown stage '{stage}'; expected one of {sorted(cm.STAGE_CODES)}")
+            raise StartRefused(f"unknown stage '{stage}'; expected one of {sorted(cm.STAGE_CODES)}")
         repo_root, data_root = Path(repo_root).resolve(), Path(data_root).resolve()
         if data_root == repo_root or data_root.is_relative_to(repo_root):
-            raise ValueError(f"data root {data_root} is inside the repository; VG_DATA_ROOT must be outside it")
+            raise StartRefused(f"data root {data_root} is inside the repository; VG_DATA_ROOT must be outside it")
         if not data_root.is_dir():
-            raise ValueError(f"data root {data_root} does not exist")
+            raise StartRefused(f"data root {data_root} does not exist")
         prob = cm.path_problem(config_path)
         if prob or not config_path.startswith("configs/") or not config_path.endswith(".json"):
-            raise ValueError(f"config_path must be a relative configs/....json path ({prob or config_path})")
+            raise StartRefused(f"config_path must be a relative configs/....json path ({prob or config_path})")
         cfg_file = cm.resolve_inside(repo_root, config_path)
         cfg_bytes = cfg_file.read_bytes()
         config = json.loads(cfg_bytes.decode("utf-8"))
         unknown = sorted(set(stage_fields) - set(STAGE_FIELDS))
         if unknown:
-            raise ValueError(f"unknown manifest field(s): {unknown}")
+            raise StartRefused(f"unknown manifest field(s): {unknown}")
         missing = sorted(n for n, f in STAGE_FIELDS.items()
                          if (stage in f.get("required_for", []) or ("required_except" in f and stage not in f["required_except"]))
                          and n not in stage_fields)
         if missing:
-            raise ValueError(f"stage {stage} requires field(s): {missing}")
+            raise StartRefused(f"stage {stage} requires field(s): {missing}")
         run_id = run_id or new_run_id(stage, now, rand)
         prob = cm.run_id_problem(run_id, stage)
         if prob:
-            raise ValueError(prob)
+            raise StartRefused(prob)
         try:
             commit, dirty = git_info(repo_root)
         except (OSError, subprocess.CalledProcessError):
             commit, dirty = "none", True
         run_dir = data_root / "outputs" / stage / run_id
+        started = now()                                   # one clock reading, as before (started_at)
+        base = {"run_id": run_id, "stage": stage, "git_commit": commit, "git_dirty": bool(dirty),
+                "config_path": config_path, "config_sha256": hashlib.sha256(cfg_bytes).hexdigest(),
+                "config": config, "seeds": dict(seeds), **stage_fields, "versions": _versions(), "device": device}
+        stamp = _iso(started)                             # the final check with no outputs yet: only the fixed fields
+        rep = check_manifest(dict(base, inputs=[], outputs=[], started_at=stamp, finished_at=stamp, status="ok"),
+                             data_root, run_dir / "run_manifest.json")
+        if rep.errors:                                    # refused before any folder exists or any work starts
+            raise StartRefused("run manifest would fail contract 4: " + "; ".join(f"[{c}] {m}" for c, m in rep.errors))
         run_dir.parent.mkdir(parents=True, exist_ok=True)
         run_dir.mkdir(exist_ok=False)                     # write-once: an existing run folder is never reused
         return cls(stage=stage, run_id=run_id, dir=run_dir, data_root=data_root, repo_root=repo_root, now=now,
-                   started=now(), base={"run_id": run_id, "stage": stage, "git_commit": commit, "git_dirty": bool(dirty),
-                                        "config_path": config_path, "config_sha256": hashlib.sha256(cfg_bytes).hexdigest(),
-                                        "config": config, "seeds": dict(seeds), **stage_fields,
-                                        "versions": _versions(), "device": device})
+                   started=started, base=base)
 
     def _entry(self, rel):
         prob = cm.path_problem(rel)

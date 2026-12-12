@@ -4,18 +4,23 @@ Each refusal is proven to exit with an error and write nothing. A clean export m
 contract-3 and contract-4 validators. Synthetic data only, in temporary folders; Git is never run."""
 import csv
 import datetime as dt
+import functools
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "tests"))
 from collection import export_team_images as ex       # noqa: E402
+from foundation import run_manifest as rm             # noqa: E402
 import collection_fixtures as fx                      # noqa: E402
 
 NOW = lambda: dt.datetime(2026, 12, 5, 18, 0, 0, tzinfo=dt.timezone.utc)
@@ -119,6 +124,163 @@ class ExportTest(unittest.TestCase):
         p = subprocess.run(args, capture_output=True, text=True)
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("RESULT: REFUSED", p.stdout)
+
+    # --- command line: REFUSED before any run folder, FAILED once the run has started -----------
+    CLI_RUN = "col-20261205-180000-0c11"
+
+    def cli(self, data_root=None):
+        """Run main() in this process (fixed clock, Git stub, run id 0c11) on the written manifest, optionally from
+        a copy of the data root; return (exit code, printed text). An uncaught exception propagates."""
+        manifest, data_root = self.ws.manifest, Path(data_root or self.ws.data_root)
+        manifest = data_root / manifest.relative_to(self.ws.data_root)
+        stub = functools.partial(ex.export, git_info=fx.GIT, now=NOW, rand=lambda: 0x0c11)
+        buf = io.StringIO()
+        with mock.patch.object(ex, "export", stub), redirect_stdout(buf):
+            code = ex.main([str(manifest), "--data-root", str(data_root), "--config-root", str(self.ws.config_root)])
+        return code, buf.getvalue()
+
+    def assertResult(self, out, expected):
+        """The command prints exactly one RESULT line, and it is the last line."""
+        self.assertEqual([line for line in out.splitlines() if line.startswith("RESULT:")], [expected], out)
+        self.assertTrue(out.endswith(expected + "\n"), out)
+
+    def failed_run(self):
+        """The CLI run's folder: its file names and its run manifest."""
+        run_dir = self.out_root / self.CLI_RUN
+        return (sorted(p.name for p in run_dir.iterdir()),
+                json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8")))
+
+    def self_check_fails(self):
+        real = ex.validate_c3.validate
+
+        def failing(csv_path, *args, **kwargs):
+            report = real(csv_path, *args, **kwargs)
+            report.error("C3.synthetic", "self-check failure injected by the test")
+            return report
+        return mock.patch.object(ex.validate_c3, "validate", failing)
+
+    def test_cli_start_refusal_is_refused_without_traceback(self):
+        """Run.start's refusal (here: a data root inside the config root) is reported, not a traceback."""
+        self.ws.write()
+        inside = self.ws.config_root / "data"
+        shutil.copytree(self.ws.data_root, inside)
+        tree = lambda: sorted(p.relative_to(self._tmp.name).as_posix() for p in Path(self._tmp.name).rglob("*"))
+        before = tree()
+        code, out = self.cli(data_root=inside)
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR [EXPORT.run_start] data root ", out)
+        self.assertIn("is inside the repository", out)
+        self.assertResult(out, "RESULT: REFUSED")
+        self.assertEqual(tree(), before, "a refused run must not create any folder or file")
+
+    def test_cli_manifest_refusal_prints_one_result_line(self):
+        """A real manifest refusal (an unverified label) embeds the manifest validator's report, whose own
+        RESULT: INCOMPLETE line used to be printed before RESULT: REFUSED. The report is kept, indented."""
+        self.edit("C-K-BANA-01_PLN_1", label_verified="")
+        self.ws.write()
+        code, out = self.cli()
+        self.assertEqual(code, 1, out)
+        self.assertResult(out, "RESULT: REFUSED")
+        self.assertIn("ERROR [EXPORT.refused] manifest is INCOMPLETE; nothing exported", out)
+        self.assertIn("    INCOMPLETE [M.label_unverified] row 3: C-K-BANA-01_PLN_1", out)   # the refusal details,
+        self.assertIn("    RESULT: INCOMPLETE (1 incomplete", out)                          # kept (indented)
+        self.assertFalse(self.out_root.exists(), "a refused export must not create any run folder")
+
+    def test_cli_final_manifest_failure_is_reported_as_failed(self):
+        """The final contract-4 check fails (team_images.csv changed after the self-check): finish() deletes the
+        recorded output, and the command relays that, reports FAILED and does not claim kept evidence."""
+        self.ws.write()
+        real = ex.validate_c3.validate
+
+        def check_then_change(csv_path, *args, **kwargs):
+            report = real(csv_path, *args, **kwargs)
+            with open(csv_path, "ab") as fh:
+                fh.write(b"changed after the self-check\n")
+            return report
+        with mock.patch.object(ex.validate_c3, "validate", check_then_change):
+            code, out = self.cli()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR [EXPORT.failed] [C4.output_sha256]", out)
+        self.assertIn("(recorded outputs were deleted)", out)
+        self.assertNotIn("is kept", out)
+        self.assertNotIn("RESULT: OK", out)
+        self.assertResult(out, "RESULT: FAILED")
+        names, m = self.failed_run()
+        self.assertEqual((names, m["status"], m["outputs"]), (["run_manifest.json"], "failed", []))
+
+    def test_cli_self_check_failure_is_failed_and_keeps_evidence(self):
+        """A failed contract-3 self-check keeps team_images.csv, listed with its hash, as failure evidence."""
+        self.ws.write()
+        with self.self_check_fails():
+            code, out = self.cli()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR [EXPORT.failed] written team_images.csv fails contract 3 (run marked failed)", out)
+        self.assertIn("C3.synthetic", out)
+        self.assertIn(f"INFO team_images.csv is kept in the failed run folder {self.CLI_RUN} as failure evidence", out)
+        self.assertNotIn("deleted", out)
+        self.assertNotIn("NOTE:", out)
+        self.assertResult(out, "RESULT: FAILED")
+        names, m = self.failed_run()
+        self.assertEqual((names, m["status"]), (["run_manifest.json", "team_images.csv"], "failed"))
+        self.assertEqual([e["path"] for e in m["outputs"]], [f"outputs/collection_export/{self.CLI_RUN}/team_images.csv"])
+        code, out = self.validator("validate_c4.py", self.out_root / self.CLI_RUN / "run_manifest.json")
+        self.assertEqual(code, 0, out)                                       # the kept file matches its hash
+
+    def test_cli_self_check_failure_does_not_claim_evidence_the_final_check_removed(self):
+        """If the failed run's final check also fails, finish() deletes team_images.csv; the command must then say
+        it is NOT there and print the attached finalization note."""
+        self.ws.write()
+        real = rm.check_manifest
+
+        def failing_final_check(m, data_root, manifest_path=None):
+            rep = real(m, data_root, manifest_path)
+            if m.get("status") == "failed":                                  # the final check, not Run.start's
+                rep.error("C4.simulated", "simulated final-check failure")
+            return rep
+        with self.self_check_fails(), mock.patch.object(rm, "check_manifest", failing_final_check):
+            code, out = self.cli()
+        self.assertEqual(code, 1, out)
+        self.assertIn("ERROR [EXPORT.failed] written team_images.csv fails contract 3", out)
+        self.assertIn(f"INFO team_images.csv is NOT in the failed run folder {self.CLI_RUN}", out)
+        self.assertNotIn("is kept", out)
+        self.assertIn("NOTE: run manifest finalization also failed: ManifestError: [C4.simulated]", out)
+        self.assertResult(out, "RESULT: FAILED")
+        names, m = self.failed_run()
+        self.assertEqual((names, m["status"], m["outputs"]), (["run_manifest.json"], "failed", []))
+
+    def test_cli_unexpected_error_propagates(self):
+        """A programming error is not caught: main() raises it and prints no RESULT line (the run is still
+        recorded as failed by the run-manifest helper)."""
+        self.ws.write()
+
+        def broken(*args, **kwargs):
+            raise KeyError("synthetic programming error")
+        buf = io.StringIO()
+        with mock.patch.object(ex, "build_rows", broken), redirect_stdout(buf):
+            with self.assertRaises(KeyError):
+                ex.main([str(self.ws.manifest), "--data-root", str(self.ws.data_root),
+                         "--config-root", str(self.ws.config_root)])
+        self.assertNotIn("RESULT:", buf.getvalue())
+        self.assertEqual(len(list(self.out_root.iterdir())), 1)
+        run_dir = next(self.out_root.iterdir())
+        self.assertEqual(json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))["status"], "failed")
+
+    def test_cli_unexpected_error_ends_with_a_visible_traceback(self):
+        """The same programming error through the real command line: exit 1, a traceback on stderr, no RESULT."""
+        self.ws.write()
+        code = ("import functools, sys; sys.path.insert(0, sys.argv.pop(1))\n"
+                "from collection import export_team_images as m\n"
+                "def broken(*a, **k): raise KeyError('synthetic programming error')\n"
+                "m.build_rows = broken\n"
+                "m.export = functools.partial(m.export, git_info=lambda root: ('0' * 40, False))   # no Git\n"
+                "sys.exit(m.main(sys.argv[1:]))\n")
+        p = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(REPO / "src"), str(self.ws.manifest),
+                            "--data-root", str(self.ws.data_root), "--config-root", str(self.ws.config_root)],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("Traceback (most recent call last)", p.stderr)
+        self.assertIn("KeyError: 'synthetic programming error'", p.stderr)
+        self.assertNotIn("RESULT:", p.stdout)
 
     # --- refusals: exit 1 and nothing written --------------------------------------------------
     def test_refuses_pilot_rows(self):

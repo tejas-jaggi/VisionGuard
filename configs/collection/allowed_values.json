@@ -2,8 +2,8 @@
   "status": "provisional: values are not final and may change without changing any file format",
   "condition_codes": ["PLN", "CLT", "HND", "BAG"],
   "condition_codes_note": "Currently documented photo conditions (plain, cluttered, hand-held, bagged); provisional.",
-  "unfamiliar_codes": [],
-  "unfamiliar_codes_note": "Not decided yet. While empty, any UNF:<code> label fails validation.",
+  "unfamiliar_codes": ["STRW", "GRAP", "BROC", "CAUL", "CELE", "CORN", "RADI", "LETT", "BUTS", "ACRN", "SPAG", "COCO", "JICA", "TURN", "PARS", "RUTA", "CHAY", "KALE", "CILA", "ARTI", "PERS", "DRAG", "BLUE", "SHOE", "MUGG", "CHRG"],
+  "unfamiliar_codes_note": "Approved by the project lead on 2026-12-08: 20 grocery-unfamiliar types, 3 grocery spares (PERS, DRAG, BLUE; used only if a listed type is unavailable or fails the label or unit rule at the shelf) and 3 out-of-domain objects. Each code maps to one product type; see the private collection record.",
   "known_item_codes": {
     "ANJO": "Anjou",
     "ASPA": "Asparagus",
@@ -44,7 +44,7 @@
     "ZUCC": "Zucchini"
   },
   "known_item_codes_note": "Item code -> exact GSD class name, copied from the pilot kit's KNOWN map (the same 37 candidate classes as K37-draft). A known item C-K-<CODE>-NN must use a code listed here and its gsd_class must equal that class. Provisional like PV-1; the final list may drop entries but must not change a code's class.",
-  "unfamiliar_codes_grocery": [],
-  "unfamiliar_codes_out_of_domain": [],
+  "unfamiliar_codes_grocery": ["STRW", "GRAP", "BROC", "CAUL", "CELE", "CORN", "RADI", "LETT", "BUTS", "ACRN", "SPAG", "COCO", "JICA", "TURN", "PARS", "RUTA", "CHAY", "KALE", "CILA", "ARTI", "PERS", "DRAG", "BLUE"],
+  "unfamiliar_codes_out_of_domain": ["SHOE", "MUGG", "CHRG"],
   "unfamiliar_strata_note": "Reporting strata (register A-19/A-26): grocery-unfamiliar vs out-of-domain. The two lists must share no code and together equal unfamiliar_codes, which is the list the contract-3 validator reads. true_label stays UNF:<code>. Empty until the type list is approved (O-8)."
 }

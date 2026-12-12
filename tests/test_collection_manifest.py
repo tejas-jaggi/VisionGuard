@@ -375,13 +375,19 @@ class ManifestValidatorTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             st.prevalence_point(F(6, 10), F(1, 2), F(1, 2), F(0))
 
-    def test_repository_strata_lists_are_empty_and_consistent(self):
+    def test_repository_strata_lists_match_the_approved_mapping_and_are_consistent(self):
+        # Approved by the project lead on 2026-12-08: 20 grocery-unfamiliar types + 3 spares, and 3 out-of-domain
+        # objects (bok choy and the tape roll were dropped before collection). Any other change fails here.
         import json
         from collection import strata as st
         cfg = json.loads((REPO / "configs" / "collection" / "allowed_values.json").read_text(encoding="utf-8"))
+        grocery = ["STRW", "GRAP", "BROC", "CAUL", "CELE", "CORN", "RADI", "LETT", "BUTS", "ACRN", "SPAG", "COCO",
+                   "JICA", "TURN", "PARS", "RUTA", "CHAY", "KALE", "CILA", "ARTI", "PERS", "DRAG", "BLUE"]
+        ood = ["SHOE", "MUGG", "CHRG"]
         self.assertEqual((cfg["unfamiliar_codes"], cfg["unfamiliar_codes_grocery"],
-                          cfg["unfamiliar_codes_out_of_domain"]), ([], [], []))    # no real codes until approved (O-8)
+                          cfg["unfamiliar_codes_out_of_domain"]), (grocery + ood, grocery, ood))
         self.assertEqual(st.strata_problems(cfg), [])
+        self.assertFalse(set(cfg["unfamiliar_codes"]) & set(cfg["known_item_codes"]))  # no clash with known codes
 
     def test_validator_never_modifies_inputs(self):
         path = self.ws.write()

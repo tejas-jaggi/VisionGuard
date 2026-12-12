@@ -646,7 +646,7 @@ class InferenceRunTest(unittest.TestCase):
 
         def failing_check(m, data_root, manifest_path=None):
             rep = real(m, data_root, manifest_path)
-            if m.get("stage") == "inference":
+            if m.get("stage") == "inference" and m.get("status") == "failed":    # the final check, not Run.start's
                 rep.error("C4.simulated", "simulated final-check failure")
             return rep
         cfg = inference_config(input={"source": "team", "team_images": f"outputs/collection_export/{col}/team_images.csv"})
@@ -676,7 +676,7 @@ class InferenceRunTest(unittest.TestCase):
 
         def failing_check(m, data_root, manifest_path=None):
             rep = real(m, data_root, manifest_path)
-            if m.get("stage") == "inference":
+            if m.get("stage") == "inference" and m.get("status") == "failed":    # the final check, not Run.start's
                 rep.error("C4.simulated", "simulated final-check failure")
             return rep
         stub = functools.partial(infer.run_inference, git_info=GIT, now=NOW, rand=lambda: rand)
@@ -745,7 +745,7 @@ class InferenceRunTest(unittest.TestCase):
 
         def failing_check(m, data_root, manifest_path=None):
             rep = real(m, data_root, manifest_path)
-            if m.get("stage") == "inference":
+            if m.get("stage") == "inference" and m.get("status") == "failed":    # the final check, not Run.start's
                 rep.error("C4.simulated", "simulated final-check failure")
             return rep
 

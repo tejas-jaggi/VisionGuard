@@ -12,7 +12,16 @@ Several collection-time category lists in one export are refused until the team 
 collection run manifest records them.
 
 category_list_id_at_collection is copied from the manifest unchanged; label_kind_at_collection is derived
-from that list. The written file is checked with the contract-3 validator before the run is marked ok."""
+from that list. The written file is checked with the contract-3 validator before the run is marked ok.
+
+Results (printed last; exit 0 only for OK):
+    RESULT: OK       the export run finished and its manifest is status ok.
+    RESULT: REFUSED  nothing was exported and no run folder exists (the manifest was refused, or Run.start
+                     refused the run, for example a data root inside the repository).
+    RESULT: FAILED   the run started and its folder holds a run manifest with status failed. If the contract-3
+                     self-check failed, team_images.csv is kept and listed as failure evidence; if the final
+                     contract-4 check failed, the recorded outputs were deleted and the error says so.
+Any other error is not caught: it ends the command with a traceback."""
 import argparse
 import io
 import os
@@ -33,6 +42,16 @@ DEFAULT_CONFIG = "configs/collection/export-v1.json"
 
 class ExportRefused(RuntimeError):
     """The manifest cannot be exported; nothing was written."""
+
+
+class ExportFailed(RuntimeError):
+    """The export run started, but the written team_images.csv failed the contract-3 self-check. The run is
+    recorded as failed and the file stays listed in its manifest as failure evidence (unless the final contract-4
+    check also failed and removed it; that failure is attached as a note). csv_path is the file's location."""
+
+    def __init__(self, message, csv_path):
+        super().__init__(message)
+        self.csv_path = Path(csv_path)
 
 
 def _manifest_rel(manifest_path, data_root):
@@ -61,7 +80,9 @@ def build_rows(rows, col_run_id, images_dir, spec, lists):
 
 
 def export(manifest_path, data_root, config_path=DEFAULT_CONFIG, config_root=cm.REPO_ROOT, out=None, **run_kw):
-    """Run one export. Returns the run folder. Raises ExportRefused before anything is written.
+    """Run one export. Returns the run folder. Raises ExportRefused before anything is written, and
+    run_manifest.StartRefused if Run.start refuses the run (no folder is created); once the run has started,
+    ExportFailed for a failed contract-3 self-check and run_manifest.ManifestError for a failed final check.
 
     run_kw is passed to Run.start (tests inject git_info, now and rand)."""
     out = out or sys.stdout
@@ -81,7 +102,9 @@ def export(manifest_path, data_root, config_path=DEFAULT_CONFIG, config_root=cm.
     if rep.status != "PASS":
         buf = io.StringIO()
         rep.finish(buf)
-        raise ExportRefused(f"manifest is {rep.status}; nothing exported\n{buf.getvalue().rstrip()}")
+        # the validator's report is indented, so the command's own RESULT line stays the only one
+        report = "".join("    " + line for line in buf.getvalue().rstrip().splitlines(keepends=True))
+        raise ExportRefused(f"manifest is {rep.status}; nothing exported\n{report}")
 
     usable = [(ln, r) for ln, r in rows if r["capture_type"] == "photo" and r["usable"] == "yes"]
     if not usable:
@@ -107,7 +130,9 @@ def export(manifest_path, data_root, config_path=DEFAULT_CONFIG, config_root=cm.
         if check.errors:
             buf = io.StringIO()
             check.finish(buf)
-            raise RuntimeError(f"written team_images.csv fails contract 3 (run marked failed)\n{buf.getvalue()}")
+            # the validator's report is indented, so the command's own RESULT line stays the only one
+            report = "".join("    " + line for line in buf.getvalue().splitlines(keepends=True))
+            raise ExportFailed("written team_images.csv fails contract 3 (run marked failed)\n" + report, csv_path)
     print(f"INFO exported {len(c3_rows)} usable item photos; skipped {skipped} ID-card photos and rejected takes",
           file=out)
     unf = [r["true_label"] for r in c3_rows if r["true_label"].startswith(st.UNF_PREFIX)]
@@ -134,7 +159,30 @@ def main(argv=None):
     except ExportRefused as ex:
         print(f"ERROR [EXPORT.refused] {ex}\nRESULT: REFUSED")
         return 1
+    except rm.StartRefused as ex:                       # refused before any run folder was created
+        print(f"ERROR [EXPORT.run_start] {ex}\nRESULT: REFUSED")
+        return 1
+    except ExportFailed as ex:                          # the run started; its folder records it as failed
+        name, folder = ex.csv_path.name, ex.csv_path.parent.name
+        print(f"ERROR [EXPORT.failed] {ex}")
+        if ex.csv_path.is_file():                       # say only what is true on disk now
+            print(f"INFO {name} is kept in the failed run folder {folder} as failure evidence")
+        else:
+            print(f"INFO {name} is NOT in the failed run folder {folder}")
+        _print_notes(ex)
+        print("RESULT: FAILED")
+        return 1
+    except rm.ManifestError as ex:                      # final contract-4 check failed; its message says what
+        print(f"ERROR [EXPORT.failed] {ex}")             # happened to the recorded outputs
+        _print_notes(ex)
+        print("RESULT: FAILED")
+        return 1
     return 0
+
+
+def _print_notes(ex):
+    for note in getattr(ex, "__notes__", []):
+        print(f"NOTE: {note}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+{
+  "description": "Evaluation run: thresholds chosen on known team_dev photos and applied once to team_final; metrics, the three primary comparisons with bootstrap intervals, the prevalence curve and the results package.",
+  "status": "values approved by the project lead on 2026-12-06. The run still refuses to start if any value is null. The unfamiliar-code groups are not set here: they come only from configs/collection/allowed_values.json (src/collection/strata.py).",
+  "seeds": {"bootstrap": 0, "prevalence_bands": 1},
+  "prevalence_bands": {"n_resamples": 10000, "level": 0.95}
+}
