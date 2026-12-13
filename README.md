@@ -1,104 +1,152 @@
 # VisionGuard
 
-VisionGuard is a proof-of-concept machine-learning project. It classifies grocery items in photographs and decides, for each prediction, whether it is reliable enough to accept automatically or should be sent to a person for review.
+VisionGuard is a CS 441 (Fall 2026) final project. It classifies grocery items in photos and decides, for each
+prediction, whether it is reliable enough to accept automatically or should be sent to a person for review. The
+question it tests: **do learned reliability models pick out wrong predictions better than the classifier's own
+confidence?**
 
-> **Status: early development.** No model has been trained and no results exist yet.
+**Status: complete.** All models are trained and the final evaluation has been run once. The report is
+[`report/FINAL_REPORT.md`](report/FINAL_REPORT.md); the team photo test set is described in [`DATA_CARD.md`](DATA_CARD.md).
 
-## How it works (planned)
+## How it works
 
 ```
-photo ──► ResNet-18 classifier ──► predicted category, softmax scores, image features
+photo ──► ResNet-18 classifier ──► predicted category, 22 softmax scores, 512 image features
                                           │
                  reliability score (0–1, higher = more likely correct) from one of:
                    • baseline: the classifier's top softmax probability
-                   • logistic regression
-                   • small MLP
+                   • logistic regression on scores + features
+                   • small MLP on scores + features
+                   • logistic regression on scores only (exploratory ablation)
                                           │
                      score ≥ threshold ──► accept    otherwise ──► human review
 ```
 
-- The classifier is trained on the GroceryStoreDataset (GSD).
-- The reliability predictors are trained only on images the classifier did not train on.
-- Final evaluation uses separate photos collected by the team. GSD is never used for final evaluation.
-- The main measure is selective risk versus coverage, supported by AUROC. Errors on known categories and photos of unfamiliar items are reported separately.
-- Stages exchange data only through versioned file formats (CSV, NumPy `.npz`, JSON), and every run records a run manifest.
+- **Classifier:** ImageNet-pretrained ResNet-18, fully fine-tuned on the 22 categories of `K22-v1` using the
+  GroceryStoreDataset (GSD) train split (782 images); checkpoint chosen on the GSD val split (94 images, 19 of the 22
+  categories).
+- **Reliability models:** trained on the classifier's predictions for the GSD test photos of our 22 categories
+  (764 rows: 658 correct, 106 wrong), which the classifier never trained on. Hyperparameters were chosen by 5-fold
+  cross-validation (seed 0), stratified by correct/wrong; the folds are row-based, not grouped by physical object.
+- **Thresholds:** chosen on the team's development photos only, then applied once, unchanged, to the final photos.
+- **Final evaluation:** on photos the team collected itself (not GSD): risk–coverage curves and AURC, error-detection
+  AUROC, and approximate paired-item bootstrap intervals (10,000 resamples, seed 0). Known categories, grocery items
+  outside the list and non-food objects are reported separately.
+
+## Results (final evaluation `eval-20261212-232654-12fd`)
+
+| Method | AURC ↓ | Error-detection AUROC ↑ |
+|---|---|---|
+| Baseline (confidence) | 0.557 | 0.722 |
+| MLP, scores + features | 0.599 | 0.503 |
+| LR, scores + features | 0.640 | 0.455 |
+| LR, scores only | 0.732 | 0.351 |
+
+On the 36 final photos of known items (18 items), the learned models did not beat plain confidence, and all three
+planned comparison intervals include zero. The classifier was correct on 86% of GSD test photos (658/764) but on 33% of
+the team's final known-item photos (12/36). No method met the proposal's target of 95% accuracy at 80% coverage. See
+the report for the full results, limitations and a post-hoc analysis.
+
+| Stage | Run ID | Commit |
+|---|---|---|
+| Classifier training | `clf-20261212-215333-db10` | `caf2716d5ca9d03f64aee791be5a5c81d9708434` |
+| Photo-list export | `col-20261212-223438-b5e9` | `caf2716d5ca9d03f64aee791be5a5c81d9708434` |
+| GSD test inference | `inf-20261212-224802-ea02` | `9ad380bad8c3b2b1a7af4821d89ea211771d583d` |
+| Team-photo inference | `inf-20261212-224855-f925` | `9ad380bad8c3b2b1a7af4821d89ea211771d583d` |
+| Reliability training | `rel-20261212-231413-4579` | `9ad380bad8c3b2b1a7af4821d89ea211771d583d` |
+| Final evaluation | `eval-20261212-232654-12fd` | `9ad380bad8c3b2b1a7af4821d89ea211771d583d` |
+
+Run outputs (checkpoints, predictions, scores, tables) are not in Git; see "Data location" below.
 
 ## What is in this repository, and what is not
 
-| Kept in Git (public, versioned) | Kept out of Git (private, outside the repository or ignored) |
+| Kept in Git (public) | Kept out of Git (private or restricted) |
 |---|---|
-| Source code, validators and tests | Dataset archives and dataset images |
-| Data-format specifications (`contracts/`) | Team photographs and photo folders |
-| JSON configuration files (`configs/`) | Collection manifests and photo exports |
-| Category lists (`configs/categories/`) | Approval records (`configs/approvals/`): only the folder placeholder is tracked |
-| The synthetic-fixture generator (`fixtures/`) | Generated fixtures, run outputs, arrays (`.npz`) and model checkpoints |
-
-A category list is never edited once it has been used: a changed list gets a new file with a new ID.
+| Source code, validators and tests | GSD archive and images |
+| Data-format specifications (`contracts/`) | Team photographs and collection manifests |
+| Configuration files and category lists (`configs/`) | Photo exports (`team_images.csv`) and approval records |
+| The synthetic-fixture generator (`fixtures/`) | Run outputs, arrays (`.npz`) and model checkpoints |
+| The report, its figures and the data card | Post-hoc analysis scripts (they read the private photo list) |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `contracts/` | Machine-readable specifications of the four shared data formats (see `contracts/README.md`) |
-| `validators/` | One validator per data format; exit code 0 = pass, 1 = fail |
-| `src/foundation/` | Shared helpers, including the run-manifest helper every stage uses to record its runs |
-| `fixtures/` | Generator for small **synthetic** test files (output goes under `VG_DATA_ROOT`, never into the repository) |
-| `tests/` | Unit tests, the interface-gate specification (`interface_gate.json`) and the gate runner (`run_gate.py`) |
-| `configs/` | JSON configuration files and category lists (`configs/categories/K37-draft.csv` is a draft) |
-| `src/classifier/` | Classifier stage: GSD loader (`gsd.py`), training (`train.py`, configs in `configs/classifier/`), inference (`infer.py`, configs in `configs/inference/`), provenance, and the contract-1 writer |
-| `src/reliability/`, `src/evaluation/`, `src/collection/` | Code for the other stages *(to be added)* |
+| `src/foundation/` | Shared helpers, including the run-manifest helper every stage uses |
+| `src/classifier/` | GSD loader (`gsd.py`), training (`train.py`), inference (`infer.py`), provenance checks, contract-1 writer |
+| `src/collection/` | Manifest validator (`validate_manifest.py`) and photo-list exporter (`export_team_images.py`) |
+| `src/reliability/` | Reliability methods and the reliability run (`run_reliability.py`); see its `README.md` |
+| `src/evaluation/` | Thresholds, metrics, bootstrap comparisons, figures and the evaluation run (`run_evaluation.py`); see its `README.md` |
+| `contracts/` | Machine-readable specifications of the four data formats passed between stages |
+| `validators/` | One validator per data format (`validate_c1.py` … `validate_c4.py`); exit 0 = pass, 1 = fail |
+| `configs/` | Category lists, and the classifier, inference, collection, reliability and evaluation configurations used for the final runs |
+| `fixtures/`, `tests/` | Synthetic test-data generator, unit tests and the interface gate |
+| `report/` | `FINAL_REPORT.md` and `figures/` |
+| `DATA_CARD.md` | Description of the restricted team photo test set |
 
 ## Setup
 
-The team uses **Python 3.12**. `requirements.txt` pins the shared packages; `requirements-classifier.txt` adds PyTorch and torchvision, which only the classifier needs (see that file for the CUDA or CPU install command).
+Python 3.12. `requirements.txt` pins the shared packages; `requirements-classifier.txt` adds PyTorch and torchvision.
 
 ```
 python -m venv .venv
 # Windows PowerShell:  .venv\Scripts\Activate.ps1
 # macOS / Linux:       source .venv/bin/activate
 python -m pip install -r requirements.txt
-# classifier work only (pick the index URL in requirements-classifier.txt):
 python -m pip install -r requirements-classifier.txt --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Tests that need PyTorch are skipped, and reported as skipped, when it is not installed.
-
-Classifier training configs go in `configs/classifier/` (none is committed yet). Every setting that is still a provisional project decision must be written in the config; nothing has a default. The `preprocess` block spells out each image operation (EXIF orientation, resize and interpolation, centre crop, normalization, training flips), and the checkpoint keeps it, so inference rebuilds the identical transform. A fold file must assign every eligible training image to one fold. The field-by-field rules are in `src/classifier/config.py`.
-
-Inference configs go in `configs/inference/` (none is committed yet). One inference run uses one checkpoint from a verified classifier run (status ok, every recorded hash unchanged) on GSD splits or on a contract-3 `team_images.csv`, and writes contract 1 (`predictions.csv`, `arrays.npz`). The transform is rebuilt from the checkpoint, never from the inference config. Images the classifier used for model selection keep `in_classifier_training=false`; the classifier run lists them separately. If team rows would change `label_kind` under the classifier's category list, the run stops at the review gate and writes `label_kind_changes.csv` (reruns with approval records are not implemented yet).
-
-Text files are stored and checked out with LF line endings on every operating system (see `.gitattributes`).
+The final runs used PyTorch 2.14.1 and torchvision 0.29.1 (CUDA 12.6 build, run on the CPU).
 
 ## Data location: `VG_DATA_ROOT`
 
-Private data and everything generated by runs live in a folder **outside this repository**, named by the `VG_DATA_ROOT` environment variable. It holds three kinds of material:
-
-- **Dataset assets:** the GroceryStoreDataset archive. Classifier training reads the ZIP itself (it is recorded and hashed as a run input); the read-only inventory tool `src/classifier/gsd.py` also accepts an extracted copy.
-- **Collection data:** team photographs and collection manifests.
-- **Generated run outputs:** photo exports, predictions, arrays, scores, model checkpoints and run manifests, under `VG_DATA_ROOT/outputs/<stage>/<run_id>/`.
-
-Versioned configurations, data-format specifications and category lists stay in this repository, in Git.
-
-Set the variable before running any script:
+Datasets, team photos and all run outputs live in a folder **outside this repository**, named by the `VG_DATA_ROOT`
+environment variable. Each run writes a new folder `VG_DATA_ROOT/outputs/<stage>/<run_id>/` with a `run_manifest.json`
+recording the commit, whether the code had uncommitted changes, the configuration, the seeds and the SHA-256 of every
+input and output. Runs made from uncommitted code were not used for final results.
 
 ```
-# Windows PowerShell (current session)
+# Windows PowerShell
 $env:VG_DATA_ROOT = "D:\path\outside\this\repo"
-
 # macOS / Linux
 export VG_DATA_ROOT="/path/outside/this/repo"
 ```
 
-- Files record paths relative to `VG_DATA_ROOT` or to the repository, never absolute paths.
-- Each run writes to its own new folder and never overwrites an earlier run.
-- A local `.env` file is ignored by Git. Only a sanitized template named `.env.example` may be committed.
+## Reproducing the pipeline
+
+The classifier config expects `VG_DATA_ROOT/datasets/GroceryStoreDataset-master.zip` and the torchvision ImageNet
+weights `VG_DATA_ROOT/weights/resnet18-f37072fd.pth`. Every new run gets a new run ID, so the inference configs must
+name the classifier run (and photo export) you produced; the committed configs name the final runs.
+
+```
+# 1. Train the classifier (GSD train; checkpoint chosen on GSD val)
+python src/classifier/train.py --config configs/classifier/clf-k22v1-resnet18-v1.json
+
+# 2. Predict on GSD test (training rows for the reliability models)
+python src/classifier/infer.py --config configs/inference/inf-gsdtest-clf-20261212-215333-db10.json
+
+# 3. Team photos (restricted data): validate the manifest, export the photo list, predict
+python src/collection/validate_manifest.py <manifest.csv>
+python src/collection/export_team_images.py <manifest.csv>
+python src/classifier/infer.py --config configs/inference/inf-team-col-20261212-223438-b5e9.json
+
+# 4. Reliability models: trained on the GSD test run, scoring the team-photo run
+python src/reliability/run_reliability.py --scored-inference-run <team_inf_run_id> --training-inference-run <gsd_inf_run_id>
+
+# 5. Final evaluation and its completeness check
+python src/evaluation/run_evaluation.py --reliability-run <rel_run_id>
+python src/evaluation/completeness.py "$VG_DATA_ROOT/outputs/evaluation/<eval_run_id>"
+```
+
+Each data format can be checked on its own, for example
+`python validators/validate_c4.py "$VG_DATA_ROOT/outputs/<stage>/<run_id>/run_manifest.json"`.
+Steps 3–5 need the team photos, which are restricted (see `DATA_CARD.md`).
 
 ## Tests
 
-All tests use synthetic data only. Run them from the repository root:
+All tests use synthetic data only. From the repository root:
 
 ```
-# unit and end-to-end tests (fixtures are generated in a temporary folder)
 python -m unittest discover -s tests -p "test_*.py"
 
 # interface gate: generate the synthetic fixtures once (the folder must not exist yet), then run the gate
@@ -106,20 +154,23 @@ python fixtures/make_fixtures.py --out "<VG_DATA_ROOT>/fixtures/interface_gate"
 python tests/run_gate.py --fixtures-root "<VG_DATA_ROOT>/fixtures/interface_gate"
 ```
 
-The fixture generator is deterministic: regenerating into a new folder gives byte-identical files. Without `--include-git`, the gate runner reports the repository ignore check (R-1) as `MANUAL_NOT_RUN`, and the gate is not passed until that check has been run.
-
-Optional privacy scan: set `VG_PRIVATE_TERMS` in your local shell to a comma-separated list of terms that must never appear in the repository (for example names or account names), then run the unit tests. The terms are never stored in the repository; the scan is skipped when the variable is not set.
+Tests that need PyTorch are skipped, and reported as skipped, when it is not installed. Optional privacy scan: set
+`VG_PRIVATE_TERMS` to a comma-separated list of terms that must never appear in the repository, then run the tests.
 
 ## Data and privacy
 
-- `.gitignore` blocks the private material listed above; never override it with `git add -f`.
-- Clear notebook outputs before committing a notebook: displayed images are embedded in the `.ipynb` file.
-- Team photos exclude faces, screens, addresses and receipts. Project files record initials only.
+- The team photos are **restricted** and never committed; `.gitignore` blocks private material. Never override it
+  with `git add -f`.
+- The team confirmed that the 90 model photos show no faces or screens, and a check of all 90 model files found no GPS
+  or other location metadata. That check covers only the model photos: some original camera files from the first
+  session contain location data, and they stay private and are never shared.
+- Project files identify collectors by initials only.
 
 ## GroceryStoreDataset
 
 - Source: <https://github.com/marcusklasson/GroceryStoreDataset> (commit `fc80ba90f803d79d0383df52c5a4ac5de99ff6fc`).
-- **This repository does not contain or redistribute any GSD images.** The dataset's `LICENSE` is an MIT licence for "the Software" and does not explicitly address the images, so we do not redistribute them. Obtain the dataset from the source above.
+- **This repository does not contain or redistribute any GSD images.** The dataset's `LICENSE` is an MIT licence for
+  "the Software" and does not explicitly address the images, so we do not redistribute them.
 - Citation requested by the dataset authors:
 
 ```
@@ -130,3 +181,7 @@ Optional privacy scan: set `VG_PRIVATE_TERMS` in your local shell to a comma-sep
   year={2019}
 }
 ```
+
+## Team
+
+Tejas Jaggi, Hriday Agarwal and Aditya Dilip (equal contributions). See the report for details.

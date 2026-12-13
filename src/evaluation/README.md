@@ -2,7 +2,7 @@
 
 Computes every reported number from one reliability run (contract 2) joined to its scored inference run (contract 1) on (`inference_run_id`, `image_id`): thresholds, metrics, the primary comparisons, the prevalence curve, and the tables and figures for the report.
 
-> **Status: implemented and tested on synthetic runs only.** Config values approved on 2026-12-06 (bootstrap seed 0, band seed 1, 10,000 band resamples, level 0.95). The unfamiliar-code groups come only from `configs/collection/allowed_values.json` (read through `src/collection/strata.py`); while its code lists are empty, any unfamiliar final photo stops the run.
+> **Status: complete.** Config values: bootstrap seed 0, band seed 1, 10,000 band resamples, level 0.95. The unfamiliar-code groups come only from `configs/collection/allowed_values.json` (read through `src/collection/strata.py`). The final evaluation run is `eval-20261212-232654-12fd`, run once (see `report/FINAL_REPORT.md`).
 
 | File | What it does |
 |---|---|

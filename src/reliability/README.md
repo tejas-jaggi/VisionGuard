@@ -2,7 +2,7 @@
 
 Turns the classifier's outputs for one inference run (contract 1: `predictions.csv` + `arrays.npz`) into reliability scores (contract 2: `reliability_scores.csv`). A score lies in 0–1, and higher means the classifier's prediction is more likely correct, for every method.
 
-> **Status: implemented and tested on synthetic data only.** No real run exists yet: the repository config (`configs/reliability/reliability-v1.json`) leaves the model-selection settings unset, and runs refuse to start until they are chosen. Logistic regression and the MLP need scikit-learn, which is not yet listed in `requirements.txt`; the baseline runs without it.
+> **Status: complete.** The model-selection settings in `configs/reliability/reliability-v1.json` are set, and scikit-learn is pinned in `requirements.txt`. The final reliability run is `rel-20261212-231413-4579` (see the top-level `README.md` and `report/FINAL_REPORT.md`).
 
 | File | What it does |
 |---|---|

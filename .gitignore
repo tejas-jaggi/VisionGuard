@@ -147,3 +147,6 @@ desktop.ini
 .idea/
 *.swp
 *.log
+
+# Report figures: aggregate plots only (no photos), reviewed for private data before release.
+!report/figures/*.png
