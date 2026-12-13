@@ -17,8 +17,8 @@ was trained and the photo list exported at the earlier commit `caf2716` (details
 
 > **About this version.** This is the public copy of our course report. To protect private records, it summarises some
 > collection details that the version submitted to the course gives in full: session dates, the collection setting,
-> item-level label and collection histories, and the photo-metadata audit. The methods, numbers, tables, figures and
-> conclusions are the same in both versions.
+> item-level label and collection histories, and the photo-metadata audit. The methods, aggregate results, figures and
+> conclusions are the same in both versions; the public copy also omits a few item-level examples.
 
 ---
 
@@ -429,12 +429,6 @@ a small sample, not evidence that the bag caused the errors: the two shots may a
 - It happens more often in bag photos: 22 of 45 bag photos vs 9 of 45 hand photos were called "Garlic".
 - On GSD test, the model predicted Garlic 26 times for 25 real garlic photos, so it does not over-predict Garlic there.
 - Garlic had only 25 training images, below the median of 33 per category, so this is not a training-imbalance effect.
-
-| Example (final known photos) | Photo | Prediction (confidence) | Note |
-|---|---|---|---|
-| Ginger | Bag | Garlic (0.87) | The same item's hand photo is correct: Ginger (0.90) |
-| Pomegranate | Bag | Garlic (0.91) | The most confident mistake among the 36 final known photos |
-| Red Bell Pepper | Bag | Garlic (0.88) | Red Bell Pepper was 33/33 correct on GSD test |
 
 *A possible explanation (a hypothesis we did not test):* GSD garlic photos show piles of white, papery bulbs, and our
 bag photos show crumpled white plastic with bright highlights; the model may be matching that texture. Testing this
