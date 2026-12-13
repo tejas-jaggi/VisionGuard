@@ -64,7 +64,7 @@ Run outputs (checkpoints, predictions, scores, tables) are not in Git; see "Data
 |---|---|
 | Source code, validators and tests | GSD archive and images |
 | Data-format specifications (`contracts/`) | Team photographs and collection manifests |
-| Configuration files and category lists (`configs/`) | Photo exports (`team_images.csv`) and approval records |
+| Configuration files and category lists (`configs/`) | Photo exports (`team_images.csv`) and other collection records |
 | The synthetic-fixture generator (`fixtures/`) | Run outputs, arrays (`.npz`) and model checkpoints |
 | The report, its figures and the data card | Post-hoc analysis scripts (they read the private photo list) |
 
@@ -159,12 +159,11 @@ Tests that need PyTorch are skipped, and reported as skipped, when it is not ins
 
 ## Data and privacy
 
-- The team photos are **restricted** and never committed; `.gitignore` blocks private material. Never override it
-  with `git add -f`.
-- The team confirmed that the 90 model photos show no faces or screens, and a check of all 90 model files found no GPS
-  or other location metadata. That check covers only the model photos: some original camera files from the first
-  session contain location data, and they stay private and are never shared.
-- Project files identify collectors by initials only.
+- **Team-collected photos and item-level records are not included in this public repository.** This covers the
+  model photos, original camera files, collection manifests, the photo list and per-photo predictions. `.gitignore`
+  blocks this material; never override it with `git add -f`.
+- The model photos are checked automatically for location metadata as part of validation (`DATA_CARD.md`).
+- What the restricted test set contains, and how it was collected and labelled, is described in `DATA_CARD.md`.
 
 ## GroceryStoreDataset
 

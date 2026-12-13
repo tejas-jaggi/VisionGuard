@@ -15,6 +15,11 @@ was trained and the photo list exported at the earlier commit `caf2716` (details
 <https://github.com/tejas-jaggi/VisionGuard/blob/main/DATA_CARD.md>, and Section 3.1.5.
 **Video:** [VIDEO URL — to be inserted]
 
+> **About this version.** This is the public copy of our course report. To protect private records, it summarises some
+> collection details that the version submitted to the course gives in full: session dates, the collection setting,
+> item-level label and collection histories, and the photo-metadata audit. The methods, numbers, tables, figures and
+> conclusions are the same in both versions.
+
 ---
 
 ## Summary
@@ -205,7 +210,7 @@ photos are never shown to the model.
 | Known, development | Threshold choice only | 5 | 10 |
 | Known, final | Final test | 18 | 36 |
 | Grocery-unfamiliar, final | Final test (produce not in our 22 categories, such as broccoli, strawberries and kale) | 19 | 38 |
-| Out-of-domain, final | Final test (non-food objects: a shoe, a mug, a phone charger) | 3 | 6 |
+| Out-of-domain, final | Final test (non-food objects) | 3 | 6 |
 | **Total** | | **45** | **90** |
 
 The 23 known items cover 19 of the 22 categories. The 5 development items are one each of Granny Smith, Cantaloupe,
@@ -217,61 +222,49 @@ no item.
 
 - **Every label has recorded evidence,** and its source is stored for each photo:
   - 40 of the 45 items: a shelf tag or a product sticker, photographed in the item's ID photo;
-  - one Red Delicious apple: no ID photo; its price sticker is visible in its bag photo;
-  - one chayote: no shelf tag or product label; a store employee identified it, and it has no ID photo;
-  - the 3 out-of-domain objects: identified by the objects themselves (a shoe, a mug, a phone charger).
+  - 2 grocery items without an ID photo: other recorded evidence, such as a price sticker visible in a model photo;
+  - the 3 out-of-domain objects: identified by the objects themselves.
 - **Two-person check.** Every model photo was label-checked by a team member other than the one who photographed it.
 - **Automatic validation:** every model photo must be a JPEG that decodes fully, carries no GPS data and matches its
   recorded SHA-256 fingerprint; no physical item may appear in both the development and final sets.
 - **Split fixed in advance.** Before collection, a seeded random draw assigned a development or final role to each
   planned item slot in every category. Each collected item took the role of its slot; no role was redrawn or moved
   after seeing photos or results.
-- **One clean export.** The validated manifest is exported to a single photo list, the only input the models see.
-- **Privacy.** The team confirmed that the 90 model photos show no faces or screens. We checked all 90 model files for
-  EXIF GPS tags and XMP/IPTC location fields and found no location metadata. This check covers only the 90 model
-  photos: some original camera files from the first session do contain GPS data, and the original, ID and rejected
-  photos were not all audited, so none of them is shared. The model photos do show team members' hands.
+- **One clean export.** The validated collection records are exported to a single photo list, the only input the
+  models see.
+- **Privacy.** The team confirmed that the 90 model photos show no faces or screens. Original camera files, ID photos
+  and rejected photos are not shared.
 
 #### 3.1.4 Collection deviations
 
 - **Fewer known items than planned.** We planned 1 development and 3 final items for each of the 22 categories
-  (88 items). On December 8 we collected one item in each of 20 categories (Kiwi was only sold in packs and Orange was
-  not collected); one of these, labelled Golden Delicious, was later excluded because its sticker and shelf tag showed
-  it was an Opal apple. On December 12, at the same store and under the same permission, we added a second item for
-  Granny Smith, Lemon, Avocado and Yellow Onion; each took the final-split role already assigned to its slot (for
-  Granny Smith, whose first item is in development, this is its only final item). The result is 23 known items:
-  5 development and 18 final. This reduced sample was accepted after collection; it was not planned in advance.
+  (88 items). Collection took place in two sessions, and some collected records were excluded after label
+  verification. The result is 23 known items, 5 development and 18 final, each in the role already assigned to its
+  slot by the seeded draw. This reduced sample was accepted after collection; it was not planned in advance.
 - **Category gaps.** Golden Delicious, Kiwi and Orange have no item. Cantaloupe, Honeydew Melon, Green Bell Pepper and
   Orange Bell Pepper appear only in development. So the final known set covers **15 of the 22 categories**.
-- **Unfamiliar items.** We planned 20 grocery-unfamiliar types plus 3 approved spare types. We collected 17 of the 20
-  planned types; celery (only sold packaged), jicama (not stocked) and coconut (reason not recorded) were not
-  collected. Two spares, blueberries and dragon fruit, were used, giving 19 items of 19 types instead of 20. Which spare
-  stands in for which missing type was not recorded.
-- **Retaken items.** Six unfamiliar items from the first session had a bag photo but no hand photo. New physical units
-  of the same six types were photographed on December 12; the old records were kept and marked unusable.
-- **ID photos.** The store ID photos show shelf tags or product stickers rather than the printed ID cards we first
-  planned. The ID photos of the three out-of-domain objects show the ID card on a screen; ID photos are never model
-  inputs. One turnip "hand" photo is a close-up of the held bag in which the hand is not visible; it was accepted as
-  the hand photo with the project lead's approval.
+- **Unfamiliar items.** We planned 20 grocery-unfamiliar types but collected only 19 (19 items of 19 types). Not every
+  planned type could be collected, and some collected types replaced planned ones.
+- **Replaced records.** Some records were incomplete; new physical units of the same types were photographed under the
+  same rules, and the incomplete records were not used.
+- **ID photos.** ID photos record label evidence such as shelf tags or product stickers, rather than the printed ID
+  cards we first planned; they are never model inputs.
 
 #### 3.1.5 Data availability
 
 GSD is public at <https://github.com/marcusklasson/GroceryStoreDataset>; our repository does not redistribute its
-images. Our own photos and collection records are **restricted**: they are not in the public repository and are not
-publicly downloadable, because they were taken inside a store and show team members' hands. The public code repository
-contains the code, configurations, category lists, aggregate results and this report. The data card (`DATA_CARD.md`
-in the repository) describes the photos: counts, conditions, labels, splits and limitations. There is no public
-request process; access is limited to the team, and course staff who need to inspect the photos can contact the team
-members listed above.
+images. Our own photos and collection records are **restricted** and are not publicly distributed: they are not in
+the public repository and are not publicly downloadable. The public code repository contains the code, configurations,
+category lists, aggregate results and this report. The data card (`DATA_CARD.md` in the repository) describes the
+photos: counts, conditions, labels, splits and limitations.
 
 ### 3.2 Data innovation/effort
 
-- **Hand-collected, real-store test data.** 155 photo records (model and ID photos) were captured over two sessions,
-  on December 8 and December 12. Grocery items were photographed in the same local supermarket in both sessions,
-  with the store's permission; the three out-of-domain objects were photographed at home.
+- **Hand-collected test data.** 155 photo records (model and ID photos) were captured by the team over two
+  collection sessions.
 - **Careful curation.** 133 photos passed our checks: the 90 model photos and ID photos for 43 of the 45 items. The 22
-  rejected photos are kept on record with a reason, for example the Opal apple above or a first attempt in which the
-  item was barely inside the bag.
+  rejected photos are kept on record with a reason, such as a label that did not match its intended category or a photo
+  that did not meet the condition rules.
 - **Label evidence and independent checks** for every item (Section 3.1.3), a pre-drawn development/final split, and a
   separate grocery-unfamiliar and out-of-domain population to test behaviour outside the category list.
 - **Two controlled photo conditions** (hand and bag) for every item, which made the item-by-item comparison in
@@ -555,15 +548,14 @@ records, were:
 
 | Member | Main contributions |
 |---|---|
-| Tejas Jaggi | Project lead and approvals; repository foundations (data formats, validators, run manifests); the ResNet-18 classifier and inference; integrating the code; the December 12 photo session and label checks of the December 8 photos; running the final pipeline; the post-hoc analysis; Gradescope submission |
-| Hriday Agarwal | Collection tooling (manifest validator and photo exporter); the December 8 photo session; label checks of the December 12 photos |
+| Tejas Jaggi | Project lead and approvals; repository foundations (data formats, validators, run manifests); the ResNet-18 classifier and inference; integrating the code; the second photo session and label checks of the first-session photos; running the final pipeline; the post-hoc analysis; Gradescope submission |
+| Hriday Agarwal | Collection tooling (manifest validator and photo exporter); the first photo session; label checks of the second-session photos |
 | Aditya Dilip | The reliability predictors (confidence baseline, logistic regression, MLP) and their configuration; the evaluation code (thresholds, AURC/AUROC, the paired bootstrap, tables and figures); video assembly |
 
 ### 6.5 Acknowledgements
 
 - We thank the CS 441 course staff, and our proposal reviewer for the feedback that shaped the reliability training
   data and the separate reporting of unfamiliar items.
-- We thank the store for allowing us to take photos.
 - The GroceryStoreDataset authors made the training data available [1].
 
 ### 6.6 Use of AI tools
