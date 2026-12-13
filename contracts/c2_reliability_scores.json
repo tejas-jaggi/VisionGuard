@@ -39,6 +39,6 @@
     "GSD-split rows need diagnostic=true."
   ],
   "warnings": [
-    {"when": "reliability_train_source is listed as pending in the reliability config (currently gsd_test)", "text": "[Pending TA]: not for final results until approved"}
+    {"when": "reliability_train_source is listed as pending in the reliability config (currently none: the list is empty)", "text": "Rows from a source marked pending by the configured policy are not eligible for final results until that pending requirement is resolved."}
   ]
 }

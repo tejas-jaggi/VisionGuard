@@ -1,0 +1,7 @@
+{
+  "classifier_run_id": "clf-20261212-215333-db10",
+  "input": {"source": "gsd", "splits": ["gsd_test"]},
+  "batch_size": 32,
+  "num_workers": 0,
+  "device": "cpu"
+}

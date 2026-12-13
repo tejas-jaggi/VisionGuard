@@ -18,6 +18,7 @@ from foundation import run_manifest as rm            # noqa: E402
 NOW = lambda: dt.datetime(2026, 12, 1, 13, 0, 0, tzinfo=dt.timezone.utc)
 GIT = lambda root: ("0123456789abcdef0123456789abcdef01234567", False)
 INF_ID = "inf-20261201-110000-a001"
+CLF_ID = "clf-20261201-100000-c001"
 
 
 class RunManifestTest(unittest.TestCase):
@@ -140,6 +141,74 @@ class RunManifestTest(unittest.TestCase):
         run.finish()
         m = json.loads((run.dir / "run_manifest.json").read_text(encoding="utf-8"))
         self.assertEqual((m["git_commit"], m["git_dirty"]), ("none", True))
+
+    # --- T-A: Run.start checks the fixed fields against contract 4 before creating any folder ------------------
+    def raw_start(self, stage="reliability", config_path=None, **over):
+        kw = dict(repo_root=self.repo, data_root=self.data, seeds={"numpy": 0}, device="cpu", git_info=GIT, now=NOW,
+                  rand=lambda: 0x00ff)
+        if stage == "reliability":
+            kw.update(scored_inference_run_id=INF_ID, training_inference_run_ids=[], upstream_run_ids=[INF_ID])
+        kw.update(over)
+        return rm.Run.start(stage, config_path or self.cfg_rel, **kw)
+
+    def tree(self):
+        return sorted(p.relative_to(self._tmp.name).as_posix() for p in Path(self._tmp.name).rglob("*"))
+
+    def assertRefusedAtStart(self, pattern, call):
+        before = self.tree()
+        with self.assertRaisesRegex(rm.StartRefused, pattern):
+            call()
+        self.assertEqual(self.tree(), before, "a refused start must not create any folder or file")
+
+    def test_malformed_stage_field_is_refused_before_any_folder_is_created(self):
+        inf = dict(category_list_id="FX-a", classifier_run_id=CLF_ID, upstream_run_ids=[CLF_ID])
+        cases = [("upstream run id", "reliability", dict(upstream_run_ids=["not-a-run-id"]), "upstream_run_ids"),
+                 ("empty category list id", "inference", dict(inf, category_list_id=""), "category_list_id"),
+                 ("classifier run id of another stage", "inference", dict(inf, classifier_run_id=INF_ID),
+                  "classifier_run_id"),
+                 ("empty training set", "classifier", dict(category_list_id="FX-a", training_set={}), "training_set")]
+        for label, stage, fields, name in cases:
+            with self.subTest(label):
+                self.assertRefusedAtStart(rf"\[C4\.field_type\] field {name} ",
+                                          lambda: self.raw_start(stage, **fields))
+
+    def test_invalid_device_is_refused_before_any_folder_is_created(self):
+        self.assertRefusedAtStart(r"\[C4\.field_type\] field device ", lambda: self.raw_start(device="gpu"))
+
+    def test_field_not_used_by_the_stage_is_refused_at_start(self):
+        self.assertRefusedAtStart(r"\[C4\.stage_field_not_allowed\] field classifier_run_id ",
+                                  lambda: self.raw_start(classifier_run_id=CLF_ID))
+
+    def test_start_refusals_are_start_refused_and_still_value_errors(self):
+        self.assertTrue(issubclass(rm.StartRefused, ValueError))
+        self.assertFalse(issubclass(rm.StartRefused, RuntimeError))       # never mistaken for ManifestError
+        (self.repo / "loose.json").write_bytes(b"{}")
+        cases = {"unknown stage": lambda: self.raw_start("training"),
+                 "data root inside the repository": lambda: self.raw_start(data_root=self.repo / "data"),
+                 "data root missing": lambda: self.raw_start(data_root=Path(self._tmp.name) / "nowhere"),
+                 "config path not under configs/": lambda: self.raw_start(config_path="loose.json"),
+                 "unknown field": lambda: self.raw_start(colour="red"),
+                 "missing field": lambda: self.raw_start("evaluation"),              # upstream_run_ids not given
+                 "run id of another stage": lambda: self.raw_start(run_id="inf-20261201-130000-00ff")}
+        for label, call in cases.items():
+            with self.subTest(label):
+                self.assertRefusedAtStart("", call)
+
+    def test_valid_run_is_unchanged_and_reads_the_clock_as_before(self):
+        calls = []
+
+        def now():
+            calls.append(1)
+            return NOW()
+        run = self.raw_start(now=now)
+        self.assertEqual(len(calls), 2)                                    # run id + started_at, as before T-A
+        self.assertEqual(list(run.dir.iterdir()), [])
+        path = run.finish()
+        self.assertEqual(len(calls), 3)                                    # + finished_at
+        m = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual((m["status"], m["started_at"], m["finished_at"], m["outputs"], m["upstream_run_ids"]),
+                         ("ok", "2026-12-01T13:00:00Z", "2026-12-01T13:00:00Z", [], [INF_ID]))
+        self.assertEqual(self.validate_cli(path)[0], 0)
 
 
 if __name__ == "__main__":

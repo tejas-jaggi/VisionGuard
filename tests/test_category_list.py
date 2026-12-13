@@ -1,13 +1,18 @@
 """Tests for the draft category list and the provisional allowed-value configs."""
 import csv
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
+sys.path.insert(0, str(REPO / "validators"))
 from foundation import common as cm                    # noqa: E402
+import validate_c2                                     # noqa: E402
 
 # The 37 candidate categories in their documented order, with GroceryStoreDataset class IDs
 # (verified against the dataset's classes.csv).
@@ -42,10 +47,45 @@ class CategoryListTest(unittest.TestCase):
         rel = json.loads((REPO / "configs" / "reliability" / "allowed_values.json").read_text(encoding="utf-8"))
         self.assertTrue(col["status"].startswith("provisional"))
         self.assertTrue(rel["status"].startswith("provisional"))
-        self.assertEqual(col["unfamiliar_codes"], [])                         # not decided: left empty
+        # Decided 2026-12-08 (A-47, A-48): exactly these 26 codes. Code reads the lists as sets, so order is free;
+        # duplicates, missing, extra or substituted codes, or a code in the wrong stratum, all fail.
+        grocery = {"STRW", "GRAP", "BROC", "CAUL", "CELE", "CORN", "RADI", "LETT", "BUTS", "ACRN", "SPAG", "COCO",
+                   "JICA", "TURN", "PARS", "RUTA", "CHAY", "KALE", "CILA", "ARTI", "PERS", "DRAG", "BLUE"}
+        ood = {"SHOE", "MUGG", "CHRG"}
+        for key, expected in (("unfamiliar_codes", grocery | ood), ("unfamiliar_codes_grocery", grocery),
+                              ("unfamiliar_codes_out_of_domain", ood)):
+            self.assertEqual(len(col[key]), len(set(col[key])), key)            # no code listed twice
+            self.assertEqual(set(col[key]), expected, key)
         self.assertEqual(col["condition_codes"], ["PLN", "CLT", "HND", "BAG"])  # documented, still provisional
         self.assertEqual(rel["reliability_train_sources"], ["none", "gsd_test", "crossfit_gsd_train"])
-        self.assertEqual(rel["pending_ta_sources"], ["gsd_test"])
+        self.assertEqual(rel["pending_ta_sources"], [])      # decided: the TA is informed, approval is not required
+
+    def test_gsd_test_rows_draw_no_pending_ta_warning_with_the_repository_config(self):
+        # The C2-PENDING-TA fixture has trained rows with source gsd_test. With its own fixture-only config
+        # (gsd_test listed as pending) the validator still warns, so the warning mechanism is intact. With this
+        # repository's reliability config the same rows must pass with no error and no pending-TA warning.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "fixtures"
+            p = subprocess.run([sys.executable, "-I", "-B", str(REPO / "fixtures" / "make_fixtures.py"), "--out", str(root)],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+            case = root / "C2-PENDING-TA"
+            args = json.loads((case / "invoke.json").read_text(encoding="utf-8"))["args"]
+            rel_dir = case / args[0]
+            data_root = case / args[args.index("--data-root") + 1]
+            config_root = case / args[args.index("--config-root") + 1]
+            rows = list(csv.DictReader((rel_dir / "reliability_scores.csv").read_text(encoding="utf-8").splitlines()))
+            self.assertTrue(any(r["reliability_train_source"] == "gsd_test" and r["method"] in ("lr", "mlp") for r in rows))
+
+            with_fixture_config = validate_c2.validate(rel_dir, data_root, config_root)
+            self.assertEqual(with_fixture_config.errors, [])
+            self.assertIn("C2.pending_ta_source", [c for c, _ in with_fixture_config.warnings])
+
+            shutil.copyfile(REPO / "configs" / "reliability" / "allowed_values.json",
+                            config_root / "configs" / "reliability" / "allowed_values.json")
+            with_repo_config = validate_c2.validate(rel_dir, data_root, config_root)
+            self.assertEqual(with_repo_config.errors, [])
+            self.assertNotIn("C2.pending_ta_source", [c for c, _ in with_repo_config.warnings])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+{
+  "classifier_run_id": "clf-20261212-215333-db10",
+  "input": {"source": "team", "team_images": "outputs/collection_export/col-20261212-223438-b5e9/team_images.csv"},
+  "batch_size": 32,
+  "num_workers": 0,
+  "device": "cpu"
+}
